@@ -1,0 +1,165 @@
+import { Linking, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import type { Word } from '../data/words';
+import { makeSlots } from './schedule';
+import { planItems, promptOf, type Direction, type ProgressMap, type QuizItem } from './srs';
+import type { Settings } from './storage';
+
+/** En la web no hay notificaciones locales: ahí la app sirve solo para ver la interfaz. */
+export const notificationsSupported = Platform.OS !== 'web';
+
+const CHANNEL_ID = 'palabras';
+/** Días que se dejan programados por adelantado. iOS acepta hasta 64 notificaciones pendientes. */
+const DAYS_AHEAD = 3;
+
+if (notificationsSupported) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
+export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+
+/** Canal de Android propio, o undefined si no se pudo crear. */
+let channelId: string | undefined;
+
+/**
+ * Crea el canal de Android. En Expo Go (SDK 58) crear canales falla con un error interno;
+ * en ese caso se sigue sin canal propio y Android usa el canal genérico, que también funciona.
+ */
+async function ensureChannel(): Promise<void> {
+  if (Platform.OS !== 'android' || channelId) return;
+  try {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: 'Palabras para repasar',
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+    channelId = CHANNEL_ID;
+  } catch {
+    channelId = undefined;
+  }
+}
+
+export async function getPermission(): Promise<PermissionState> {
+  if (!notificationsSupported) return 'unsupported';
+  const status = await Notifications.getPermissionsAsync();
+  if (status.granted || status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) return 'granted';
+  return status.canAskAgain ? 'undetermined' : 'denied';
+}
+
+export async function requestPermission(): Promise<PermissionState> {
+  if (!notificationsSupported) return 'unsupported';
+  // En Android 13 o más el pedido de permiso no aparece si todavía no existe un canal.
+  await ensureChannel();
+  const current = await getPermission();
+  if (current !== 'undetermined') return current;
+  await Notifications.requestPermissionsAsync();
+  return getPermission();
+}
+
+/**
+ * Si el permiso está bloqueado el sistema ya no muestra el pedido,
+ * así que lo único que sirve es mandar a los ajustes del teléfono.
+ */
+export async function enableOrOpenSettings(): Promise<PermissionState> {
+  const state = await requestPermission();
+  if (state === 'denied') await Linking.openSettings();
+  return state;
+}
+
+function contentFor(word: Word, direction: Direction): Notifications.NotificationContentInput {
+  return {
+    title: direction === 'pl-es' ? '¿Qué significa?' : '¿Cómo se dice en polaco?',
+    body: promptOf(word, direction),
+    data: { wordId: word.id, direction },
+  };
+}
+
+/** Borra lo programado y vuelve a armar los próximos días con el progreso actual. */
+export async function reschedule(words: Word[], progress: ProgressMap, settings: Settings): Promise<number | null> {
+  if (!notificationsSupported) return null;
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  if (!settings.enabled || (await getPermission()) !== 'granted') return null;
+
+  await ensureChannel();
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const plan = planItems(words, progress, makeSlots(Date.now(), DAYS_AHEAD, settings), settings.newPerDay);
+  for (const item of plan) {
+    const word = byId.get(item.wordId);
+    if (!word) continue;
+    await Notifications.scheduleNotificationAsync({
+      content: contentFor(word, item.direction),
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId },
+    });
+  }
+  return plan[0]?.at ?? null;
+}
+
+/** Manda una notificación de prueba en pocos segundos. */
+export async function sendTest(word: Word, seconds = 5): Promise<void> {
+  if (!notificationsSupported) return;
+  await ensureChannel();
+  await Notifications.scheduleNotificationAsync({
+    content: contentFor(word, 'pl-es'),
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: Date.now() + seconds * 1000,
+      channelId,
+    },
+  });
+}
+
+function itemFrom(response: Notifications.NotificationResponse | null): (QuizItem & { key: string }) | null {
+  if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
+  const item = itemFromNotification(response.notification);
+  return item && { ...item, key: response.notification.request.identifier + response.notification.date };
+}
+
+function itemFromNotification(notification: Notifications.Notification): QuizItem | null {
+  const data = notification.request.content.data as { wordId?: unknown; direction?: unknown } | null;
+  if (typeof data?.wordId !== 'string') return null;
+  const direction: Direction = data.direction === 'es-pl' ? 'es-pl' : 'pl-es';
+  return { wordId: data.wordId, direction };
+}
+
+/**
+ * Busca la notificación de Słówko más reciente que sigue en la barra del teléfono,
+ * la saca de la barra y devuelve su pregunta.
+ *
+ * Sirve para abrir la app a mano en vez de tocar la notificación: en Android,
+ * Expo Go 58 se cierra al tocar cualquier notificación.
+ */
+export async function takePendingItem(): Promise<QuizItem | null> {
+  if (!notificationsSupported) return null;
+  const presented = await Notifications.getPresentedNotificationsAsync();
+  const latest = presented
+    .filter((n) => itemFromNotification(n))
+    .sort((a, b) => b.date - a.date)[0];
+  if (!latest) return null;
+  await Notifications.dismissNotificationAsync(latest.request.identifier).catch(() => {});
+  return itemFromNotification(latest);
+}
+
+/**
+ * Avisa cada vez que se toca una notificación, tanto si la app estaba abierta
+ * como si la notificación fue lo que la abrió.
+ */
+export function onNotificationTap(handler: (item: QuizItem) => void): () => void {
+  if (!notificationsSupported) return () => {};
+  const handled = new Set<string>();
+  const handle = (response: Notifications.NotificationResponse | null) => {
+    const item = itemFrom(response);
+    if (!item || handled.has(item.key)) return;
+    handled.add(item.key);
+    handler({ wordId: item.wordId, direction: item.direction });
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+  };
+  Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  return () => sub.remove();
+}
