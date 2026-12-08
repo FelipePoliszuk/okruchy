@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BUILTIN_WORDS, type Word } from '../data/words';
+import { BUILTIN_WORDS, type Lang, type Word } from '../data/words';
 import { loadData, saveData, type AppData, type Settings } from './storage';
 import { review } from './srs';
+
+/** Con respuestas escritas se da más tiempo antes de considerar que la palabra todavía cuesta. */
+const SLOW_TYPED_MS = 15000;
 
 export function useStore() {
   const [data, setData] = useState<AppData | null>(null);
@@ -14,20 +17,42 @@ export function useStore() {
     if (data) saveData(data).catch(() => {});
   }, [data]);
 
-  /** Las palabras propias van primero: son las que más interesan. */
-  const words = useMemo<Word[]>(() => [...(data?.custom ?? []), ...BUILTIN_WORDS], [data?.custom]);
+  const lang = data?.settings.lang ?? 'pl';
+  const categories = data?.settings.categories;
 
-  const answer = useCallback((wordId: string, correct: boolean, elapsedMs: number) => {
+  /** Todas las palabras de todos los idiomas. Las propias van primero: son las que más interesan. */
+  const allWords = useMemo<Word[]>(() => [...(data?.custom ?? []), ...BUILTIN_WORDS], [data?.custom]);
+
+  /** Las del idioma que se está aprendiendo. */
+  const words = useMemo<Word[]>(() => allWords.filter((w) => w.lang === lang), [allWords, lang]);
+
+  /** Las que entran en las preguntas y las notificaciones: las propias y las de categorías activas. */
+  const activeWords = useMemo<Word[]>(
+    () => words.filter((w) => w.category === 'mias' || (categories ?? []).includes(w.category)),
+    [words, categories],
+  );
+
+  const answer = useCallback((wordId: string, correct: boolean, elapsedMs: number, typed: boolean) => {
     setData((d) => {
       if (!d) return d;
-      const next = review(d.progress[wordId], correct, elapsedMs, Date.now());
+      const next = review(d.progress[wordId], correct, elapsedMs, Date.now(), typed ? SLOW_TYPED_MS : undefined);
       return { ...d, progress: { ...d.progress, [wordId]: next } };
     });
   }, []);
 
-  const addWord = useCallback((pl: string, es: string) => {
-    const word: Word = { id: `mias:${Date.now()}`, pl: pl.trim(), es: es.trim(), category: 'mias' };
-    setData((d) => (d ? { ...d, custom: [word, ...d.custom] } : d));
+  /** Agrega una palabra propia. Sin idioma, va al que se está aprendiendo. */
+  const addWord = useCallback((term: string, es: string, wordLang?: Lang) => {
+    setData((d) => {
+      if (!d) return d;
+      const word: Word = {
+        id: `mias:${Date.now()}`,
+        lang: wordLang ?? d.settings.lang,
+        term: term.trim(),
+        es: es.trim(),
+        category: 'mias',
+      };
+      return { ...d, custom: [word, ...d.custom] };
+    });
   }, []);
 
   const removeWord = useCallback((id: string) => {
@@ -46,7 +71,7 @@ export function useStore() {
     setData((d) => (d ? { ...d, progress: {} } : d));
   }, []);
 
-  return { data, words, answer, addWord, removeWord, updateSettings, resetProgress };
+  return { data, allWords, words, activeWords, answer, addWord, removeWord, updateSettings, resetProgress };
 }
 
 export type Store = ReturnType<typeof useStore>;

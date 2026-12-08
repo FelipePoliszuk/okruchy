@@ -1,13 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Word } from '../data/words';
+import { BASIC_CATEGORIES, type Category, type Lang, type Word } from '../data/words';
 import type { ScheduleSettings } from './schedule';
 import type { ProgressMap } from './srs';
+
+/** opciones: siempre cuatro opciones. escribir: siempre se escribe. mixto: se escribe cuando la palabra ya se conoce un poco. */
+export type AnswerMode = 'opciones' | 'escribir' | 'mixto';
 
 export interface Settings extends ScheduleSettings {
   /** Notificaciones activadas. */
   enabled: boolean;
   /** Palabras nuevas que se presentan por día como máximo. */
   newPerDay: number;
+  /** Idioma que se está aprendiendo. */
+  lang: Lang;
+  /** Categorías que entran en las preguntas. "Mis palabras" entra siempre. */
+  categories: Category[];
+  answerMode: AnswerMode;
 }
 
 export interface AppData {
@@ -22,9 +30,17 @@ export const DEFAULT_SETTINGS: Settings = {
   startHour: 9,
   endHour: 21,
   newPerDay: 5,
+  lang: 'pl',
+  categories: BASIC_CATEGORIES,
+  answerMode: 'mixto',
 };
 
 const KEY = 'slowko:v1';
+
+/** Las palabras propias de la primera versión guardaban el término en "pl" y no tenían idioma. */
+function migrateWord(w: Word & { pl?: string }): Word {
+  return { id: w.id, lang: w.lang ?? 'pl', term: w.term ?? w.pl ?? '', es: w.es, category: 'mias' };
+}
 
 export async function loadData(): Promise<AppData> {
   try {
@@ -33,7 +49,7 @@ export async function loadData(): Promise<AppData> {
       const parsed = JSON.parse(raw) as Partial<AppData>;
       return {
         progress: parsed.progress ?? {},
-        custom: parsed.custom ?? [],
+        custom: (parsed.custom ?? []).map(migrateWord),
         settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
       };
     }

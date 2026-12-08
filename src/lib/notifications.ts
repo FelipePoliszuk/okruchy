@@ -1,6 +1,6 @@
 import { Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type { Word } from '../data/words';
+import { LANGUAGES, type Word } from '../data/words';
 import { makeSlots } from './schedule';
 import { planItems, promptOf, type Direction, type ProgressMap, type QuizItem } from './srs';
 import type { Settings } from './storage';
@@ -74,7 +74,7 @@ export async function enableOrOpenSettings(): Promise<PermissionState> {
 
 function contentFor(word: Word, direction: Direction): Notifications.NotificationContentInput {
   return {
-    title: direction === 'pl-es' ? '¿Qué significa?' : '¿Cómo se dice en polaco?',
+    title: direction === 'term-es' ? '¿Qué significa?' : `¿Cómo se dice en ${LANGUAGES[word.lang].name}?`,
     body: promptOf(word, direction),
     data: { wordId: word.id, direction },
   };
@@ -105,7 +105,7 @@ export async function sendTest(word: Word, seconds = 5): Promise<void> {
   if (!notificationsSupported) return;
   await ensureChannel();
   await Notifications.scheduleNotificationAsync({
-    content: contentFor(word, 'pl-es'),
+    content: contentFor(word, 'term-es'),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: Date.now() + seconds * 1000,
@@ -123,7 +123,8 @@ function itemFrom(response: Notifications.NotificationResponse | null): (QuizIte
 function itemFromNotification(notification: Notifications.Notification): QuizItem | null {
   const data = notification.request.content.data as { wordId?: unknown; direction?: unknown } | null;
   if (typeof data?.wordId !== 'string') return null;
-  const direction: Direction = data.direction === 'es-pl' ? 'es-pl' : 'pl-es';
+  // 'es-pl' es el nombre que usaba la primera versión.
+  const direction: Direction = data.direction === 'es-term' || data.direction === 'es-pl' ? 'es-term' : 'term-es';
   return { wordId: data.wordId, direction };
 }
 

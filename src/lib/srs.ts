@@ -15,7 +15,7 @@ export const INTERVALS = [0, 4 * HOUR, 1 * DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 *
 export const MAX_BOX = INTERVALS.length - 1;
 /** Desde esta caja una palabra cuenta como aprendida. */
 export const LEARNED_BOX = 3;
-/** Desde esta caja también se pregunta al revés (castellano a polaco). */
+/** Desde esta caja también se pregunta al revés (del castellano al idioma que se aprende). */
 export const REVERSE_BOX = 2;
 /** Un acierto más lento que esto no sube de caja: la palabra todavía cuesta. */
 export const SLOW_MS = 8000;
@@ -32,21 +32,28 @@ export interface Progress {
 
 export type ProgressMap = Record<string, Progress>;
 
-export type Direction = 'pl-es' | 'es-pl';
+/** term-es: se muestra la palabra y se pregunta qué significa. es-term: al revés. */
+export type Direction = 'term-es' | 'es-term';
 
 export interface QuizItem {
   wordId: string;
   direction: Direction;
 }
 
-export function review(prev: Progress | undefined, correct: boolean, elapsedMs: number, now: number): Progress {
+export function review(
+  prev: Progress | undefined,
+  correct: boolean,
+  elapsedMs: number,
+  now: number,
+  slowMs: number = SLOW_MS,
+): Progress {
   const base: Progress = prev ?? { box: 0, dueAt: now, firstSeen: now, lastSeen: now, seen: 0, correct: 0 };
   let box: number;
   let wait: number;
   if (!correct) {
     box = 0;
     wait = RETRY_AFTER_ERROR;
-  } else if (elapsedMs > SLOW_MS && base.box > 0) {
+  } else if (elapsedMs > slowMs && base.box > 0) {
     box = base.box;
     wait = INTERVALS[box];
   } else {
@@ -68,9 +75,9 @@ export function dayKey(time: number): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-/** Cuántas palabras nuevas se vieron por primera vez ese día. */
-export function newSeenOn(progress: ProgressMap, day: string): number {
-  return Object.values(progress).filter((p) => dayKey(p.firstSeen) === day).length;
+/** Cuántas de estas palabras se vieron por primera vez ese día. */
+export function newSeenOn(progress: ProgressMap, day: string, words: Word[]): number {
+  return words.filter((w) => progress[w.id] && dayKey(progress[w.id].firstSeen) === day).length;
 }
 
 /**
@@ -99,8 +106,8 @@ export function buildQueue(words: Word[], progress: ProgressMap, at: number, new
 }
 
 export function pickDirection(p: Progress | undefined, rng: () => number): Direction {
-  if (p && p.box >= REVERSE_BOX && rng() < 0.5) return 'es-pl';
-  return 'pl-es';
+  if (p && p.box >= REVERSE_BOX && rng() < 0.5) return 'es-term';
+  return 'term-es';
 }
 
 /** La siguiente pregunta para practicar dentro de la app. */
@@ -112,7 +119,7 @@ export function nextItem(
   exclude: string[],
   rng: () => number = Math.random,
 ): QuizItem | null {
-  const newAllowed = newPerDay - newSeenOn(progress, dayKey(now));
+  const newAllowed = newPerDay - newSeenOn(progress, dayKey(now), words);
   const queue = buildQueue(
     words.filter((w) => !exclude.includes(w.id)),
     progress,
@@ -140,7 +147,7 @@ export function planItems(
   const plan: (QuizItem & { at: number })[] = [];
   for (const at of slots) {
     const day = dayKey(at);
-    const newAllowed = newPerDay - newSeenOn(progress, day) - (plannedNew.get(day) ?? 0);
+    const newAllowed = newPerDay - newSeenOn(progress, day, words) - (plannedNew.get(day) ?? 0);
     const id = buildQueue(
       words.filter((w) => !used.has(w.id)),
       progress,
@@ -166,7 +173,7 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
 
 /** Cuatro opciones: la correcta y tres distractores, preferentemente de la misma categoría. */
 export function buildOptions(word: Word, direction: Direction, words: Word[], rng: () => number = Math.random): string[] {
-  const field = direction === 'pl-es' ? 'es' : 'pl';
+  const field = direction === 'term-es' ? 'es' : 'term';
   const answer = word[field];
   const pool = (list: Word[]) => shuffle(list.filter((w) => w.id !== word.id && w[field] !== answer), rng);
   const sameCategory = pool(words.filter((w) => w.category === word.category));
@@ -180,9 +187,9 @@ export function buildOptions(word: Word, direction: Direction, words: Word[], rn
 }
 
 export function answerOf(word: Word, direction: Direction): string {
-  return direction === 'pl-es' ? word.es : word.pl;
+  return direction === 'term-es' ? word.es : word.term;
 }
 
 export function promptOf(word: Word, direction: Direction): string {
-  return direction === 'pl-es' ? word.pl : word.es;
+  return direction === 'term-es' ? word.term : word.es;
 }

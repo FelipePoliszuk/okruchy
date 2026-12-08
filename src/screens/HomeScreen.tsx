@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Word } from '../data/words';
+import { LANGUAGES, type Word } from '../data/words';
 import type { PermissionState } from '../lib/notifications';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import type { Settings } from '../lib/storage';
@@ -19,6 +19,7 @@ function formatNext(at: number): string {
 
 export function HomeScreen({
   words,
+  activeCount,
   progress,
   settings,
   permission,
@@ -29,6 +30,7 @@ export function HomeScreen({
   onEnableNotifications,
 }: {
   words: Word[];
+  activeCount: number;
   progress: ProgressMap;
   settings: Settings;
   permission: PermissionState;
@@ -56,7 +58,7 @@ export function HomeScreen({
     <ScrollView contentContainerStyle={styles.screen}>
       <View style={styles.hero}>
         <Text style={styles.brand}>Słówko</Text>
-        <Text style={styles.tagline}>Una palabra de polaco cuando menos lo esperás.</Text>
+        <Text style={styles.tagline}>Una palabra de {LANGUAGES[settings.lang].name} cuando menos lo esperás.</Text>
       </View>
 
       <View style={styles.stats}>
@@ -82,7 +84,7 @@ export function HomeScreen({
         <Button label="Ajustes" variant="secondary" onPress={onSettings} style={{ flex: 1 }} />
       </View>
       <Text style={styles.footnote}>
-        {words.length} palabras en total. Las que acertás vuelven cada vez más espaciadas; las que fallás, en media hora.
+        {activeCount === words.length ? `${words.length} palabras en práctica.` : `${activeCount} de ${words.length} palabras en práctica.`} Las que acertás vuelven cada vez más espaciadas; las que fallás, en media hora.
       </Text>
     </ScrollView>
   );

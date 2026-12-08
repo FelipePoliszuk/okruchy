@@ -12,8 +12,11 @@ import {
   takePendingItem,
   type PermissionState,
 } from './src/lib/notifications';
-import { nextItem, type QuizItem } from './src/lib/srs';
+import { nextItem, REVERSE_BOX, type QuizItem } from './src/lib/srs';
+import type { AppData } from './src/lib/storage';
 import { useStore } from './src/lib/store';
+import { useIncomingText } from './modules/text-intent';
+import { CaptureScreen } from './src/screens/CaptureScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -24,7 +27,16 @@ type Screen =
   | { name: 'home' }
   | { name: 'words' }
   | { name: 'settings' }
-  | { name: 'quiz'; item: QuizItem; fromNotification: boolean; key: number };
+  | { name: 'capture'; text: string; key: number }
+  | { name: 'quiz'; item: QuizItem; typed: boolean; fromNotification: boolean; key: number };
+
+/** Se decide al abrir la pregunta, para que no cambie de forma cuando la respuesta sube la caja. */
+function shouldType(data: AppData, wordId: string): boolean {
+  const mode = data.settings.answerMode;
+  if (mode === 'escribir') return true;
+  if (mode === 'opciones') return false;
+  return (data.progress[wordId]?.box ?? 0) >= REVERSE_BOX;
+}
 
 export default function App() {
   return (
@@ -39,7 +51,9 @@ export default function App() {
 
 function Main() {
   const store = useStore();
-  const { data, words } = store;
+  const { data, allWords, words, activeWords } = store;
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [permission, setPermission] = useState<PermissionState>('undetermined');
   const [nextAt, setNextAt] = useState<number | null>(null);
@@ -54,14 +68,15 @@ function Main() {
   const openQuiz = useCallback((item: QuizItem, fromNotification: boolean) => {
     recent.current = [item.wordId, ...recent.current].slice(0, 5);
     quizKey.current += 1;
-    setScreen({ name: 'quiz', item, fromNotification, key: quizKey.current });
+    const typed = dataRef.current ? shouldType(dataRef.current, item.wordId) : false;
+    setScreen({ name: 'quiz', item, typed, fromNotification, key: quizKey.current });
   }, []);
 
   const practice = useCallback(() => {
     if (!data) return;
-    const item = nextItem(words, data.progress, Date.now(), data.settings.newPerDay, recent.current);
+    const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, recent.current);
     if (item) openQuiz(item, false);
-  }, [data, words, openQuiz]);
+  }, [data, activeWords, openQuiz]);
 
   const enableNotifications = useCallback(async () => {
     try {
@@ -70,6 +85,13 @@ function Main() {
       setPermission(await getPermission());
     }
   }, []);
+
+  // Texto mandado desde otra app (seleccionar y elegir Słówko, o Compartir): se traduce y se ofrece agregarlo.
+  const openCapture = useCallback((text: string) => {
+    quizKey.current += 1;
+    setScreen({ name: 'capture', text, key: quizKey.current });
+  }, []);
+  useIncomingText(openCapture, data !== null);
 
   // Tocar una notificación abre directamente la pregunta de esa palabra.
   useEffect(() => onNotificationTap((item) => openQuiz(item, true)), [openQuiz]);
@@ -92,10 +114,10 @@ function Main() {
   screenName.current = screen.name;
   const loaded = data !== null;
   useEffect(() => {
-    if (!loaded || screenName.current === 'quiz') return;
+    if (!loaded || screenName.current === 'quiz' || screenName.current === 'capture') return;
     takePendingItem()
       .then((item) => {
-        if (item && screenName.current !== 'quiz') openQuiz(item, true);
+        if (item && screenName.current !== 'quiz' && screenName.current !== 'capture') openQuiz(item, true);
       })
       .catch(() => {});
   }, [loaded, foregroundTick, openQuiz]);
@@ -112,12 +134,12 @@ function Main() {
   useEffect(() => {
     if (!data) return;
     const timer = setTimeout(() => {
-      reschedule(words, data.progress, data.settings)
+      reschedule(activeWords, data.progress, data.settings)
         .then(setNextAt)
         .catch(() => setNextAt(null));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [data, words, permission, foregroundTick]);
+  }, [data, activeWords, permission, foregroundTick]);
 
   // Botón atrás de Android: vuelve al inicio en vez de cerrar la app.
   useEffect(() => {
@@ -140,6 +162,7 @@ function Main() {
   const home = (
     <HomeScreen
       words={words}
+      activeCount={activeWords.length}
       progress={data.progress}
       settings={data.settings}
       permission={permission}
@@ -153,7 +176,8 @@ function Main() {
 
   switch (screen.name) {
     case 'quiz': {
-      const word = words.find((w) => w.id === screen.item.wordId);
+      // Se busca en todos los idiomas: la notificación puede ser de antes de cambiar de idioma.
+      const word = allWords.find((w) => w.id === screen.item.wordId);
       // Si la palabra de la notificación ya no existe (por ejemplo, se quitó), se vuelve al inicio.
       if (!word) return home;
       return (
@@ -161,20 +185,33 @@ function Main() {
           key={screen.key}
           item={screen.item}
           word={word}
-          words={words}
+          words={allWords.filter((w) => w.lang === word.lang)}
+          typed={screen.typed}
           fromNotification={screen.fromNotification}
-          onAnswer={(correct, ms) => store.answer(word.id, correct, ms)}
+          onAnswer={(correct, ms, typed) => store.answer(word.id, correct, ms, typed)}
           onNext={practice}
           onClose={goHome}
         />
       );
     }
+    case 'capture':
+      return (
+        <CaptureScreen
+          key={screen.key}
+          text={screen.text}
+          currentLang={data.settings.lang}
+          onAdd={store.addWord}
+          onDone={goHome}
+        />
+      );
     case 'words':
       return (
         <WordsScreen
+          lang={data.settings.lang}
           words={words}
+          activeCategories={data.settings.categories}
           progress={data.progress}
-          onAdd={store.addWord}
+          onAdd={(term, es) => store.addWord(term, es)}
           onRemove={store.removeWord}
           onBack={goHome}
         />
@@ -186,8 +223,8 @@ function Main() {
           permission={permission}
           onChange={store.updateSettings}
           onTest={() => {
-            const item = nextItem(words, data.progress, Date.now(), data.settings.newPerDay, []);
-            const word = words.find((w) => w.id === item?.wordId) ?? words[0];
+            const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, []);
+            const word = words.find((w) => w.id === item?.wordId) ?? activeWords[0] ?? words[0];
             sendTest(word).catch(() => {});
           }}
           onEnableNotifications={enableNotifications}

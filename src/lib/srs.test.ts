@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_WORDS, type Word } from '../data/words';
+import { BUILTIN_WORDS, CATEGORIES, type Word } from '../data/words';
 import { makeSlots } from './schedule';
 import {
   INTERVALS,
@@ -18,11 +18,11 @@ const HOUR = 60 * 60 * 1000;
 const fixedRng = () => 0.42;
 
 const words: Word[] = [
-  { id: 'a', pl: 'dziękuję', es: 'gracias', category: 'saludos' },
-  { id: 'b', pl: 'cześć', es: 'hola', category: 'saludos' },
-  { id: 'c', pl: 'tak', es: 'sí', category: 'saludos' },
-  { id: 'd', pl: 'jeden', es: 'uno', category: 'numeros' },
-  { id: 'e', pl: 'dwa', es: 'dos', category: 'numeros' },
+  { id: 'a', lang: 'pl', term: 'dziękuję', es: 'gracias', category: 'saludos' },
+  { id: 'b', lang: 'pl', term: 'cześć', es: 'hola', category: 'saludos' },
+  { id: 'c', lang: 'pl', term: 'tak', es: 'sí', category: 'saludos' },
+  { id: 'd', lang: 'pl', term: 'jeden', es: 'uno', category: 'numeros' },
+  { id: 'e', lang: 'pl', term: 'dwa', es: 'dos', category: 'numeros' },
 ];
 
 describe('review', () => {
@@ -97,11 +97,12 @@ describe('planItems', () => {
 describe('buildOptions', () => {
   it('da cuatro opciones distintas que incluyen la correcta', () => {
     for (const word of BUILTIN_WORDS) {
-      for (const dir of ['pl-es', 'es-pl'] as const) {
-        const options = buildOptions(word, dir, BUILTIN_WORDS);
+      const sameLang = BUILTIN_WORDS.filter((w) => w.lang === word.lang);
+      for (const dir of ['term-es', 'es-term'] as const) {
+        const options = buildOptions(word, dir, sameLang);
         expect(options).toHaveLength(4);
         expect(new Set(options).size).toBe(4);
-        expect(options).toContain(dir === 'pl-es' ? word.es : word.pl);
+        expect(options).toContain(dir === 'term-es' ? word.es : word.term);
       }
     }
   });
@@ -110,6 +111,15 @@ describe('buildOptions', () => {
 describe('vocabulario', () => {
   it('no tiene ids repetidos', () => {
     expect(new Set(BUILTIN_WORDS.map((w) => w.id)).size).toBe(BUILTIN_WORDS.length);
+  });
+
+  it('tiene palabras de cada categoría en cada idioma', () => {
+    for (const lang of ['pl', 'en'] as const) {
+      for (const c of CATEGORIES.filter((c) => c.id !== 'mias')) {
+        const count = BUILTIN_WORDS.filter((w) => w.lang === lang && w.category === c.id).length;
+        expect(count, `${lang} ${c.id}`).toBeGreaterThanOrEqual(4);
+      }
+    }
   });
 });
 

@@ -1,22 +1,39 @@
 # Słówko
 
-Una app para aprender vocabulario de polaco sin sentarse a estudiar. Durante el día te llegan notificaciones en momentos al azar con una palabra. La tocás, se abre una pregunta con cuatro opciones, contestás en unos segundos y listo.
+Una app para aprender vocabulario sin sentarse a estudiar. Durante el día te llegan notificaciones en momentos al azar con una palabra. Abrís la app, contestás en unos segundos y listo. Por ahora enseña polaco e inglés a hispanohablantes.
 
-*Słówko* quiere decir "palabrita".
+*Słówko* quiere decir "palabrita" en polaco.
 
 ## Cómo funciona
 
 - **Notificaciones al azar.** El horario del día (por defecto de 9 a 21) se divide en tantos tramos como notificaciones quieras (por defecto 6) y en cada tramo se elige un momento al azar. Se dejan programados los próximos 3 días y se reprograman cada vez que contestás o cambiás un ajuste.
-- **Repaso espaciado.** Cada palabra está en una caja del 0 al 6. Si acertás, sube una caja y vuelve más tarde: 4 horas, 1 día, 3 días, 1 semana, 16 días, 35 días. Si fallás, vuelve a la caja 0 y te la pregunta de nuevo en media hora. Si acertás pero tardaste más de 8 segundos, se queda en la misma caja.
+- **Repaso espaciado.** Cada palabra está en una caja del 0 al 6. Si acertás, sube una caja y vuelve más tarde: 4 horas, 1 día, 3 días, 1 semana, 16 días, 35 días. Si fallás, vuelve a la caja 0 y te la pregunta de nuevo en media hora. Si acertás pero tardaste (más de 8 segundos con opciones, más de 15 escribiendo), se queda en la misma caja.
 - **Palabras nuevas con límite.** Por defecto entran hasta 5 palabras nuevas por día. El resto de las preguntas son repasos.
-- **Las dos direcciones.** Al principio te pregunta qué significa la palabra en polaco. Desde la caja 2 también te puede preguntar cómo se dice en polaco una palabra en castellano.
-- **Tus palabras.** Desde la pantalla Palabras podés agregar palabras que te cruzaste. Van primero en la fila de las nuevas.
+- **Las dos direcciones.** Al principio te pregunta qué significa la palabra. Desde la caja 2 también te puede preguntar cómo se dice una palabra en castellano.
+- **Opciones o escribir.** En Ajustes se elige cómo contestar: siempre con cuatro opciones, siempre escribiendo, o mixto (las palabras nuevas con opciones y las que ya conocés un poco, escribiendo). Al escribir se perdonan los acentos y las letras especiales (por ejemplo, "dziekuje" por "dziękuję"), un error de tipeo en palabras de 4 a 7 letras y dos en las más largas. También vale cualquier sinónimo: si la respuesta es "tomar / beber", sirve cualquiera de las dos, y si dos palabras significan lo mismo, se acepta cualquiera.
+- **Audio.** Después de contestar, la palabra se lee en voz alta con la voz del teléfono. En la pantalla Palabras, tocar una palabra también la lee.
+- **Categorías y niveles.** En Ajustes se eligen las categorías que entran en las preguntas. El nivel básico viene activado; el avanzado se suma cuando quieras.
+- **Tus palabras.** Desde la pantalla Palabras podés agregar palabras que te cruzaste. El significado se completa solo con una traducción automática que podés corregir. Van primero en la fila de las nuevas y entran siempre, sin importar las categorías.
+- **Mandar una palabra desde otra app (Android).** Seleccionás un texto en cualquier app, elegís "Słówko" en el menú (el mismo donde está "Copiar" o "Traducir") y se abre la app con la traducción y un botón para agregarla. También funciona con Compartir. Necesita la app instalada con el APK; en Expo Go no aparece.
 
-El vocabulario inicial tiene 115 palabras: saludos y cortesía, preguntas, números, colores, días, comida, familia, lugares, verbos y adjetivos. Los saludos, las preguntas y los números traen una pronunciación aproximada para hispanohablantes.
+| Idioma | Básico | Avanzado |
+| --- | --- | --- |
+| Polaco | 115 palabras: saludos, preguntas, números, colores, días, comida, familia, lugares, verbos y adjetivos | 48: frases útiles, clima, ropa, cuerpo y casa |
+| Inglés | 117 palabras, en las mismas categorías | 49, en las mismas categorías |
 
-Todo se guarda en el teléfono. No hay cuentas ni servidor.
+En polaco, los saludos, las preguntas y los números traen una pronunciación aproximada para hispanohablantes. Cada idioma tiene su propio progreso y sus propias palabras; se cambia en Ajustes.
 
-## Probarla en el teléfono
+Todo se guarda en el teléfono. No hay cuentas ni servidor. Lo único que sale del teléfono es el texto que se manda a traducir (al servicio gratuito MyMemory).
+
+## Instalarla en Android
+
+Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `slowko-apk`. Es un zip con el APK adentro. Pasalo al teléfono, abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
+
+El APK está firmado con la clave de depuración: sirve para usarlo y probarlo, no para subirlo a Google Play.
+
+## Probarla con Expo Go
+
+Para ver cambios al instante mientras se programa:
 
 1. Instalá **Expo Go** desde Google Play o la App Store.
 2. En la carpeta del proyecto:
@@ -29,12 +46,11 @@ Todo se guarda en el teléfono. No hay cuentas ni servidor.
 3. Escaneá el código QR con Expo Go (en Android, desde la app; en iPhone, con la cámara). El teléfono y la computadora tienen que estar en la misma red wifi.
 4. Aceptá el permiso de notificaciones. En **Ajustes > Probar** podés mandarte una notificación que llega en 5 segundos.
 
-Las notificaciones locales funcionan en Expo Go. Para tenerla instalada como una app normal hace falta un build propio (ver más abajo).
-
 ### Limitaciones de Expo Go
 
+- No aparece "Słówko" en el menú de texto seleccionado ni en Compartir: eso necesita el APK.
 - En Android, Expo Go (SDK 58) no deja crear canales de notificación propios. La app lo detecta y usa el canal genérico, así que las notificaciones llegan igual.
-- En Android, Expo Go 58 se cierra al tocar cualquier notificación, aunque sea de una app mínima ([expo/expo#53907](https://github.com/expo/expo/issues/53907)). Mientras se use Expo Go, no toques la notificación: abrí la app a mano. Al abrirse busca la última notificación de Słówko que quedó en la barra, la saca y va directo a esa pregunta. Con un build propio de la app no debería hacer falta.
+- En Android, Expo Go 58 se cierra al tocar cualquier notificación, aunque sea de una app mínima ([expo/expo#53907](https://github.com/expo/expo/issues/53907)). Mientras se use Expo Go, no toques la notificación: abrí la app a mano. Al abrirse busca la última notificación de Słówko que quedó en la barra, la saca y va directo a esa pregunta.
 
 ## Verla en la computadora
 
@@ -47,25 +63,27 @@ Sirve para revisar las pantallas. En el navegador no hay notificaciones.
 ## Comandos
 
 ```bash
-npm test           # tests de la lógica de repaso y de los horarios
-npm run typecheck  # chequeo de tipos
+npm test                       # tests de repaso, corrección, horarios y texto recibido
+npm run typecheck              # chequeo de tipos
+npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 ```
 
 ## Estructura
 
-- `App.tsx`: navegación entre pantallas y conexión con las notificaciones.
-- `src/data/words.ts`: el vocabulario. Para agregar palabras fijas, se suman acá.
+- `App.tsx`: navegación entre pantallas y conexión con las notificaciones y con el texto que llega de otras apps.
+- `src/data/`: el vocabulario. `pl.ts` y `en.ts` tienen las palabras de cada idioma; `words.ts`, los idiomas y las categorías con su nivel.
 - `src/lib/srs.ts`: repaso espaciado, orden de las preguntas y opciones.
+- `src/lib/answer.ts`: corrección de las respuestas escritas.
 - `src/lib/schedule.ts`: cálculo de los horarios al azar.
 - `src/lib/notifications.ts`: permisos, programación y toques en las notificaciones.
+- `src/lib/translate.ts`: traducción automática.
 - `src/lib/storage.ts` y `src/lib/store.ts`: guardado local y estado de la app.
-- `src/screens/`: inicio, pregunta, palabras y ajustes.
+- `src/screens/`: inicio, pregunta, palabras, ajustes y la pantalla de palabra nueva que se abre desde otra app.
+- `modules/text-intent/`: módulo nativo de Android que recibe el texto seleccionado o compartido.
+- `.github/workflows/android.yml`: armado del APK.
 
 ## Próximos pasos
 
-1. **Mandar una palabra desde cualquier app.** En Android, que aparezca "Słówko" en el menú que sale al mantener apretado un texto (el mismo menú donde está "Traducir"), que muestre la traducción al instante y la agregue a la lista. En iPhone, lo mismo desde el menú Compartir. Necesita un build propio, porque Expo Go no lo permite.
-2. **Traducción automática** al agregar una palabra, para no tener que escribir el significado.
-3. **Contestar escribiendo** en vez de elegir entre opciones, con corrección flexible (sinónimos y errores de tipeo).
-4. **Niveles de dificultad**: elegir categorías y sumar vocabulario más avanzado.
-5. **Audio** con la pronunciación de cada palabra.
-6. **Otros idiomas.**
+1. **Mandar una palabra desde el iPhone**, con el menú Compartir. Necesita una extensión de Compartir y una cuenta de desarrollador de Apple para instalarla.
+2. **Mejor audio**, con grabaciones de hablantes nativos en vez de la voz del teléfono.
+3. **Más idiomas.** Agregar uno es sumar un archivo en `src/data/` y una entrada en `LANGUAGES`.

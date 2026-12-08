@@ -1,0 +1,7 @@
+{
+  "name": "text-intent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Recibe el texto que se manda a la app desde el menú de selección o desde Compartir en Android.",
+  "main": "index.ts"
+}

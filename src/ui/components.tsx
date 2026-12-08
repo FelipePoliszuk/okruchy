@@ -93,6 +93,36 @@ function StepButton({ label, disabled, onPress }: { label: string; disabled: boo
   );
 }
 
+/** Botones para elegir una opción entre pocas. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segmented} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, selected && styles.segmentOn]}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Puntitos que muestran en qué caja de repaso está una palabra. */
 export function BoxDots({ box, total = 6 }: { box: number; total?: number }) {
   return (
@@ -143,6 +173,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   stepButtonText: { fontSize: 20, color: colors.ink },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 3,
+    gap: 3,
+  },
+  segment: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  segmentOn: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  segmentText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+  segmentTextOn: { color: colors.ink },
   dots: { flexDirection: 'row', gap: 3 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.line },
   dotOn: { backgroundColor: colors.good },

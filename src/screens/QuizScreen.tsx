@@ -1,14 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Word } from '../data/words';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LANGUAGES, type Word } from '../data/words';
+import { acceptedAnswers, checkTyped, isCorrect, type Check } from '../lib/answer';
+import { speak } from '../lib/speech';
 import { answerOf, buildOptions, promptOf, type QuizItem } from '../lib/srs';
 import { Button } from '../ui/components';
 import { colors, radius, space } from '../ui/theme';
+
+type Result = { correct: boolean; chosen?: string; check?: Check };
 
 export function QuizScreen({
   item,
   word,
   words,
+  typed,
   fromNotification,
   onAnswer,
   onNext,
@@ -17,24 +22,55 @@ export function QuizScreen({
   item: QuizItem;
   word: Word;
   words: Word[];
+  /** true: se contesta escribiendo; false: con cuatro opciones. */
+  typed: boolean;
   fromNotification: boolean;
-  onAnswer: (correct: boolean, elapsedMs: number) => void;
+  onAnswer: (correct: boolean, elapsedMs: number, typed: boolean) => void;
   onNext: () => void;
   onClose: () => void;
 }) {
   const options = useMemo(() => buildOptions(word, item.direction, words), [word, item.direction, words]);
   const answer = answerOf(word, item.direction);
   const startedAt = useRef(Date.now());
-  const [chosen, setChosen] = useState<string | null>(null);
-  const done = chosen !== null;
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<Result | null>(null);
+  const done = result !== null;
 
-  const choose = (option: string) => {
+  const isTermToEs = item.direction === 'term-es';
+  const langName = LANGUAGES[word.lang].name;
+
+  const finish = (r: Result) => {
     if (done) return;
-    setChosen(option);
-    onAnswer(option === answer, Date.now() - startedAt.current);
+    setResult(r);
+    onAnswer(r.correct, Date.now() - startedAt.current, typed);
+    // Después de contestar se escucha cómo se dice, para fijar también la pronunciación.
+    if (r.correct || !isTermToEs) speak(word);
   };
 
-  const isPlToEs = item.direction === 'pl-es';
+  const choose = (option: string) => finish({ correct: option === answer, chosen: option });
+
+  const submitTyped = () => {
+    if (!text.trim()) return;
+    const check = checkTyped(text, acceptedAnswers(word, item.direction, words));
+    finish({ correct: isCorrect(check.verdict), check });
+  };
+
+  const giveUp = () => finish({ correct: false, chosen: '' });
+
+  let verdict = '';
+  let note = '';
+  if (result) {
+    const v = result.check?.verdict;
+    if (v === 'accents') {
+      verdict = 'Bien';
+      note = `Ojo con los acentos: «${result.check!.expected}»`;
+    } else if (v === 'typo') {
+      verdict = 'Casi';
+      note = `Se escribe «${result.check!.expected}»`;
+    } else {
+      verdict = result.correct ? 'Bien' : 'Era otra';
+    }
+  }
 
   return (
     <View style={styles.screen}>
@@ -46,54 +82,97 @@ export function QuizScreen({
       </View>
 
       <View style={styles.prompt}>
-        <Text style={styles.question}>{isPlToEs ? '¿Qué significa?' : '¿Cómo se dice en polaco?'}</Text>
+        <Text style={styles.question}>{isTermToEs ? '¿Qué significa?' : `¿Cómo se dice en ${langName}?`}</Text>
         <Text style={styles.word} adjustsFontSizeToFit numberOfLines={2}>
           {promptOf(word, item.direction)}
         </Text>
-        {isPlToEs && word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
+        {isTermToEs ? (
+          <View style={styles.listenRow}>
+            {word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
+            <ListenButton onPress={() => speak(word)} />
+          </View>
+        ) : null}
       </View>
 
-      <View style={styles.options}>
-        {options.map((option) => {
-          const isAnswer = option === answer;
-          const isChosen = option === chosen;
-          return (
-            <Pressable
-              key={option}
-              accessibilityRole="button"
-              onPress={() => choose(option)}
-              disabled={done}
-              style={({ pressed }) => [
-                styles.option,
-                pressed && !done && { borderColor: colors.ink },
-                done && isAnswer && styles.optionGood,
-                done && isChosen && !isAnswer && styles.optionBad,
-              ]}
-            >
-              <Text style={styles.optionText}>{option}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {typed ? (
+        <View style={styles.typed}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={submitTyped}
+            editable={!done}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="done"
+            placeholder={isTermToEs ? 'Escribí qué significa' : `Escribí la palabra en ${langName}`}
+            placeholderTextColor={colors.muted}
+            style={[
+              styles.input,
+              done && (result?.correct ? styles.optionGood : styles.optionBad),
+            ]}
+          />
+          {!done ? <Button label="Comprobar" onPress={submitTyped} disabled={!text.trim()} /> : null}
+        </View>
+      ) : (
+        <View style={styles.options}>
+          {options.map((option) => {
+            const isAnswer = option === answer;
+            const isChosen = option === result?.chosen;
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="button"
+                onPress={() => choose(option)}
+                disabled={done}
+                style={({ pressed }) => [
+                  styles.option,
+                  pressed && !done && { borderColor: colors.ink },
+                  done && isAnswer && styles.optionGood,
+                  done && isChosen && !isAnswer && styles.optionBad,
+                ]}
+              >
+                <Text style={styles.optionText}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       {done ? (
         <View style={styles.feedback}>
-          <Text style={[styles.verdict, { color: chosen === answer ? colors.good : colors.bad }]}>
-            {chosen === answer ? 'Bien' : 'Era otra'}
-          </Text>
-          <Text style={styles.pair}>
-            {word.pl} = {word.es}
-          </Text>
-          {!isPlToEs && word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
+          <Text style={[styles.verdict, { color: result?.correct ? colors.good : colors.bad }]}>{verdict}</Text>
+          {note ? <Text style={styles.note}>{note}</Text> : null}
+          <View style={styles.listenRow}>
+            <Text style={styles.pair}>
+              {word.term} = {word.es}
+            </Text>
+            <ListenButton onPress={() => speak(word)} />
+          </View>
+          {!isTermToEs && word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
           <View style={styles.actions}>
             <Button label="Listo" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
             <Button label="Otra palabra" onPress={onNext} style={{ flex: 1 }} />
           </View>
         </View>
       ) : (
-        <Button label="No sé" variant="ghost" onPress={() => choose('')} />
+        <Button label="No sé" variant="ghost" onPress={giveUp} />
       )}
     </View>
+  );
+}
+
+function ListenButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Escuchar"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.listen, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={styles.listenText}>Escuchar</Text>
+    </Pressable>
   );
 }
 
@@ -114,6 +193,28 @@ const styles = StyleSheet.create({
   question: { fontSize: 16, color: colors.muted },
   word: { fontSize: 44, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   pron: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  listenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, flexWrap: 'wrap' },
+  listen: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  listenText: { fontSize: 13, fontWeight: '600', color: colors.accent },
+  typed: { gap: space.sm },
+  input: {
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    paddingHorizontal: space.md,
+    fontSize: 20,
+    color: colors.ink,
+    textAlign: 'center',
+  },
   options: { gap: space.sm },
   option: {
     backgroundColor: colors.card,
@@ -128,6 +229,7 @@ const styles = StyleSheet.create({
   optionText: { fontSize: 18, color: colors.ink, textAlign: 'center' },
   feedback: { gap: space.sm, alignItems: 'center' },
   verdict: { fontSize: 20, fontWeight: '700' },
+  note: { fontSize: 15, color: colors.ink, textAlign: 'center' },
   pair: { fontSize: 18, color: colors.ink, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm, alignSelf: 'stretch' },
 });
