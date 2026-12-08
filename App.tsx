@@ -18,6 +18,7 @@ import { useStore } from './src/lib/store';
 import { useIncomingText } from './modules/text-intent';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { LearnedScreen, type LearnedFilter } from './src/screens/LearnedScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { WordsScreen } from './src/screens/WordsScreen';
@@ -26,6 +27,7 @@ import { colors } from './src/ui/theme';
 type Screen =
   | { name: 'home' }
   | { name: 'words' }
+  | { name: 'progress'; filter: LearnedFilter }
   | { name: 'settings' }
   | { name: 'capture'; text: string; key: number }
   | { name: 'quiz'; item: QuizItem; typed: boolean; fromNotification: boolean; key: number };
@@ -169,6 +171,7 @@ function Main() {
       nextAt={nextAt}
       onPractice={practice}
       onWords={() => setScreen({ name: 'words' })}
+      onProgress={(filter) => setScreen({ name: 'progress', filter })}
       onSettings={() => setScreen({ name: 'settings' })}
       onEnableNotifications={enableNotifications}
     />
@@ -204,6 +207,8 @@ function Main() {
           onDone={goHome}
         />
       );
+    case 'progress':
+      return <LearnedScreen words={words} progress={data.progress} initialFilter={screen.filter} onBack={goHome} />;
     case 'words':
       return (
         <WordsScreen

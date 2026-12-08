@@ -1,10 +1,11 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LANGUAGES, type Word } from '../data/words';
 import type { PermissionState } from '../lib/notifications';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import type { Settings } from '../lib/storage';
 import { Button, Card } from '../ui/components';
 import { VoiceNotice } from '../ui/VoiceNotice';
+import type { LearnedFilter } from './LearnedScreen';
 import { colors, space } from '../ui/theme';
 
 function formatNext(at: number): string {
@@ -27,6 +28,7 @@ export function HomeScreen({
   nextAt,
   onPractice,
   onWords,
+  onProgress,
   onSettings,
   onEnableNotifications,
 }: {
@@ -38,6 +40,7 @@ export function HomeScreen({
   nextAt: number | null;
   onPractice: () => void;
   onWords: () => void;
+  onProgress: (filter: LearnedFilter) => void;
   onSettings: () => void;
   onEnableNotifications: () => void;
 }) {
@@ -63,9 +66,9 @@ export function HomeScreen({
       </View>
 
       <View style={styles.stats}>
-        <Stat value={learned} label="aprendidas" />
-        <Stat value={seen} label="vistas" />
-        <Stat value={due} label="para repasar" />
+        <Stat value={learned} label="aprendidas" onPress={() => onProgress('aprendidas')} />
+        <Stat value={seen} label="vistas" onPress={() => onProgress('aprendiendo')} />
+        <Stat value={due} label="para repasar" onPress={() => onProgress('repasar')} />
       </View>
 
       <Card style={{ gap: space.sm }}>
@@ -87,18 +90,24 @@ export function HomeScreen({
         <Button label="Ajustes" variant="secondary" onPress={onSettings} style={{ flex: 1 }} />
       </View>
       <Text style={styles.footnote}>
+        Tocá los números de arriba para ver las palabras con su significado.{' '}
         {activeCount === words.length ? `${words.length} palabras en práctica.` : `${activeCount} de ${words.length} palabras en práctica.`} Las que acertás vuelven cada vez más espaciadas; las que fallás, en media hora.
       </Text>
     </ScrollView>
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress: () => void }) {
   return (
-    <View style={styles.stat}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}. Ver la lista`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stat, pressed && { borderColor: colors.accent }]}
+    >
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
