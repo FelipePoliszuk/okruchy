@@ -4,6 +4,7 @@ import type { PermissionState } from '../lib/notifications';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import type { Settings } from '../lib/storage';
 import { Button, Card } from '../ui/components';
+import { VoiceNotice } from '../ui/VoiceNotice';
 import { colors, space } from '../ui/theme';
 
 function formatNext(at: number): string {
@@ -77,6 +78,8 @@ export function HomeScreen({
           />
         ) : null}
       </Card>
+
+      <VoiceNotice lang={settings.lang} />
 
       <Button label="Practicar ahora" onPress={onPractice} />
       <View style={styles.row}>

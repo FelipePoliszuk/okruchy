@@ -5,6 +5,7 @@ import { speak } from '../lib/speech';
 import type { ProgressMap } from '../lib/srs';
 import { translationHint, useAutoTranslation } from '../lib/useTranslation';
 import { BoxDots, Button, Card, Header } from '../ui/components';
+import { VoiceNotice } from '../ui/VoiceNotice';
 import { colors, radius, space } from '../ui/theme';
 
 export function WordsScreen({
@@ -46,6 +47,9 @@ export function WordsScreen({
           <Header title="Palabras" onBack={onBack} />
           <AddWordForm lang={lang} onAdd={onAdd} />
           <Text style={styles.tip}>Tocá una palabra para escucharla.</Text>
+          <View style={styles.notice}>
+            <VoiceNotice lang={lang} />
+          </View>
         </View>
       }
       renderSectionHeader={({ section }) => (
@@ -158,6 +162,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.bg,
   },
+  notice: { paddingHorizontal: space.md, paddingTop: space.sm },
   tip: { fontSize: 13, color: colors.muted, paddingHorizontal: space.md, paddingTop: space.md },
   section: {
     fontSize: 13,
