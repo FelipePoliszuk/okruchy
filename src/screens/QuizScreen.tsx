@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LANGUAGES, type Word } from '../data/words';
 import { acceptedAnswers, checkTyped, isCorrect, type Check } from '../lib/answer';
@@ -29,7 +29,9 @@ export function QuizScreen({
   onNext: () => void;
   onClose: () => void;
 }) {
-  const options = useMemo(() => buildOptions(word, item.direction, words), [word, item.direction, words]);
+  // Las opciones se arman una sola vez por pregunta (cada pregunta tiene su propia key).
+  // Si se recalcularan al cambiar `words`, se mezclarían de nuevo al guardar la respuesta.
+  const [options] = useState(() => buildOptions(word, item.direction, words));
   const answer = answerOf(word, item.direction);
   const startedAt = useRef(Date.now());
   const [text, setText] = useState('');
