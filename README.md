@@ -27,7 +27,7 @@ Todo se guarda en el teléfono. No hay cuentas ni servidor. Lo único que sale d
 
 ## Instalarla en Android
 
-Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `slowko-apk`. Es un zip con el APK adentro. Pasalo al teléfono, abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
+Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `slowko.apk`. Se puede bajar directo desde el teléfono, o desde la computadora y pasarlo. Abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
 
 El APK está firmado con la clave de depuración: sirve para usarlo y probarlo, no para subirlo a Google Play.
 
