@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LANGUAGES, type Lang } from '../data/words';
+import { LANG_CODES, type Lang } from '../data/words';
+import { useT } from '../i18n';
 import { cleanCapturedText, guessLang } from '../lib/capture';
 import { speak } from '../lib/speech';
 import { Button, Card, Header, Segmented } from '../ui/components';
@@ -14,55 +15,54 @@ import { AddWordForm } from './WordsScreen';
 export function CaptureScreen({
   text,
   currentLang,
+  native,
   onAdd,
   onDone,
 }: {
   text: string;
   currentLang: Lang;
-  onAdd: (term: string, es: string, lang: Lang) => void;
+  native: Lang;
+  onAdd: (term: string, meaning: string, lang: Lang) => void;
   onDone: () => void;
 }) {
+  const t = useT();
   const term = cleanCapturedText(text);
-  const [lang, setLang] = useState<Lang>(() => guessLang(term, currentLang));
+  const [lang, setLang] = useState<Lang>(() => guessLang(term, currentLang, native));
   const [added, setAdded] = useState<string | null>(null);
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xl }} keyboardShouldPersistTaps="handled">
-      <Header title="Palabra nueva" onBack={onDone} />
+      <Header title={t.capture.title} onBack={onDone} />
       <View style={styles.body}>
         {added ? (
           <Card style={styles.card}>
-            <Text style={styles.addedTitle}>Agregada</Text>
-            <Text style={styles.hint}>
-              «{added}» ya está en tus palabras de {LANGUAGES[lang].name}.
-              {lang === currentLang
-                ? ' Es la próxima nueva que te va a llegar.'
-                : ` Te va a llegar cuando cambies a ${LANGUAGES[lang].name} en Ajustes.`}
-            </Text>
-            <Button label="Listo" onPress={onDone} />
+            <Text style={styles.addedTitle}>{t.capture.added}</Text>
+            <Text style={styles.hint}>{t.capture.addedText(added, lang, lang === currentLang)}</Text>
+            <Button label={t.done} onPress={onDone} />
           </Card>
         ) : (
           <>
             <Card style={styles.card}>
-              <Text style={styles.label}>¿En qué idioma está?</Text>
+              <Text style={styles.label}>{t.capture.whichLang}</Text>
               <Segmented
-                options={(Object.keys(LANGUAGES) as Lang[]).map((l) => ({ value: l, label: LANGUAGES[l].label }))}
+                options={LANG_CODES.filter((l) => l !== native).map((l) => ({ value: l, label: t.langLabel[l] }))}
                 value={lang}
                 onChange={setLang}
               />
               <Pressable accessibilityRole="button" onPress={() => speak({ term, lang })} hitSlop={8}>
-                <Text style={styles.link}>Escuchar</Text>
+                <Text style={styles.link}>{t.listen}</Text>
               </Pressable>
             </Card>
             <AddWordForm
               key={lang}
               lang={lang}
+              native={native}
               initialTerm={term}
-              title="Traducción"
-              hint="Revisá la traducción y agregala a tus palabras para que te llegue en las notificaciones."
-              onAdd={(t, es) => {
-                onAdd(t, es, lang);
-                setAdded(t.trim());
+              title={t.capture.translationTitle}
+              hint={t.capture.translationHint}
+              onAdd={(newTerm, meaning) => {
+                onAdd(newTerm, meaning, lang);
+                setAdded(newTerm.trim());
               }}
             />
           </>

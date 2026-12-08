@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BASIC_CATEGORIES, type Category, type Lang, type Word } from '../data/words';
+import { BASIC_CATEGORIES, type Category, type CustomWord, type Lang } from '../data/words';
 import type { ScheduleSettings } from './schedule';
 import type { ProgressMap } from './srs';
 
@@ -13,6 +13,10 @@ export interface Settings extends ScheduleSettings {
   newPerDay: number;
   /** Idioma que se está aprendiendo. */
   lang: Lang;
+  /** Idioma nativo: el de la interfaz y los significados. */
+  native: Lang;
+  /** Si ya se eligieron los idiomas en la primera pantalla. */
+  onboarded: boolean;
   /** Categorías que entran en las preguntas. "Mis palabras" entra siempre. */
   categories: Category[];
   answerMode: AnswerMode;
@@ -20,7 +24,7 @@ export interface Settings extends ScheduleSettings {
 
 export interface AppData {
   progress: ProgressMap;
-  custom: Word[];
+  custom: CustomWord[];
   settings: Settings;
 }
 
@@ -31,6 +35,8 @@ export const DEFAULT_SETTINGS: Settings = {
   endHour: 21,
   newPerDay: 5,
   lang: 'pl',
+  native: 'es',
+  onboarded: false,
   categories: BASIC_CATEGORIES,
   answerMode: 'mixto',
 };
@@ -49,26 +55,41 @@ async function readSaved(): Promise<string | null> {
   return null;
 }
 
-/** Las palabras propias de la primera versión guardaban el término en "pl" y no tenían idioma. */
-function migrateWord(w: Word & { pl?: string }): Word {
-  return { id: w.id, lang: w.lang ?? 'pl', term: w.term ?? w.pl ?? '', es: w.es, category: 'mias' };
+type SavedWord = Partial<CustomWord> & { id: string; pl?: string; es?: string };
+
+/**
+ * Las palabras propias de la primera versión guardaban el término en "pl" y no tenían idioma.
+ * Hasta que se pudo elegir el idioma nativo, el significado estaba en "es" y siempre en castellano.
+ */
+function migrateWord(w: SavedWord): CustomWord {
+  return {
+    id: w.id,
+    lang: w.lang ?? 'pl',
+    term: w.term ?? w.pl ?? '',
+    meaning: w.meaning ?? w.es ?? '',
+    native: w.native ?? 'es',
+  };
 }
 
-export async function loadData(): Promise<AppData> {
+/** En una instalación nueva, el idioma nativo arranca en el del teléfono hasta que se elige. */
+export async function loadData(initialNative: Lang = 'es'): Promise<AppData> {
   try {
     const raw = await readSaved();
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AppData>;
+      const parsed = JSON.parse(raw) as Partial<Omit<AppData, 'custom'>> & { custom?: SavedWord[] };
+      const settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+      // Quien ya usaba la app antes de poder elegir idiomas la usaba en castellano: no se le muestra la bienvenida.
+      if (parsed.settings && parsed.settings.onboarded === undefined) settings.onboarded = true;
       return {
         progress: parsed.progress ?? {},
         custom: (parsed.custom ?? []).map(migrateWord),
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+        settings,
       };
     }
   } catch {
     // Si el guardado está roto se arranca de cero en vez de trabar la app.
   }
-  return { progress: {}, custom: [], settings: DEFAULT_SETTINGS };
+  return { progress: {}, custom: [], settings: { ...DEFAULT_SETTINGS, native: initialNative } };
 }
 
 export async function saveData(data: AppData): Promise<void> {

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { LANGUAGES, type Word } from '../data/words';
+import type { Word } from '../data/words';
+import { useT } from '../i18n';
 import { acceptedAnswers, checkTyped, isCorrect, type Check } from '../lib/answer';
 import { speak } from '../lib/speech';
 import { answerOf, buildOptions, promptOf, type QuizItem } from '../lib/srs';
@@ -29,6 +30,7 @@ export function QuizScreen({
   onNext: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   // Las opciones se arman una sola vez por pregunta (cada pregunta tiene su propia key).
   // Si se recalcularan al cambiar `words`, se mezclarían de nuevo al guardar la respuesta.
   const [options] = useState(() => buildOptions(word, item.direction, words));
@@ -39,7 +41,6 @@ export function QuizScreen({
   const done = result !== null;
 
   const isTermToEs = item.direction === 'term-es';
-  const langName = LANGUAGES[word.lang].name;
 
   const finish = (r: Result) => {
     if (done) return;
@@ -64,13 +65,13 @@ export function QuizScreen({
   if (result) {
     const v = result.check?.verdict;
     if (v === 'accents') {
-      verdict = 'Bien';
-      note = `Ojo con los acentos: «${result.check!.expected}»`;
+      verdict = t.quiz.good;
+      note = t.quiz.accentsNote(result.check!.expected);
     } else if (v === 'typo') {
-      verdict = 'Casi';
-      note = `Se escribe «${result.check!.expected}»`;
+      verdict = t.quiz.almost;
+      note = t.quiz.typoNote(result.check!.expected);
     } else {
-      verdict = result.correct ? 'Bien' : 'Era otra';
+      verdict = result.correct ? t.quiz.good : t.quiz.wrong;
     }
   }
 
@@ -78,19 +79,19 @@ export function QuizScreen({
     <View style={styles.screen}>
       <View style={styles.top}>
         <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
-          <Text style={styles.close}>Cerrar</Text>
+          <Text style={styles.close}>{t.quiz.close}</Text>
         </Pressable>
-        {fromNotification ? <Text style={styles.badge}>Desde la notificación</Text> : null}
+        {fromNotification ? <Text style={styles.badge}>{t.quiz.fromNotification}</Text> : null}
       </View>
 
       <View style={styles.prompt}>
-        <Text style={styles.question}>{isTermToEs ? '¿Qué significa?' : `¿Cómo se dice en ${langName}?`}</Text>
+        <Text style={styles.question}>{isTermToEs ? t.quiz.whatDoesItMean : t.quiz.howDoYouSay(word.lang)}</Text>
         <Text style={styles.word} adjustsFontSizeToFit numberOfLines={2}>
           {promptOf(word, item.direction)}
         </Text>
         {isTermToEs ? (
           <View style={styles.listenRow}>
-            {word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
+            {word.pron ? <Text style={styles.pron}>{t.quiz.pronounced(word.pron)}</Text> : null}
             <ListenButton onPress={() => speak(word)} />
           </View>
         ) : null}
@@ -107,14 +108,14 @@ export function QuizScreen({
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="done"
-            placeholder={isTermToEs ? 'Escribí qué significa' : `Escribí la palabra en ${langName}`}
+            placeholder={isTermToEs ? t.quiz.typeMeaning : t.quiz.typeWord(word.lang)}
             placeholderTextColor={colors.muted}
             style={[
               styles.input,
               done && (result?.correct ? styles.optionGood : styles.optionBad),
             ]}
           />
-          {!done ? <Button label="Comprobar" onPress={submitTyped} disabled={!text.trim()} /> : null}
+          {!done ? <Button label={t.quiz.check} onPress={submitTyped} disabled={!text.trim()} /> : null}
         </View>
       ) : (
         <View style={styles.options}>
@@ -147,33 +148,34 @@ export function QuizScreen({
           {note ? <Text style={styles.note}>{note}</Text> : null}
           <View style={styles.listenRow}>
             <Text style={styles.pair}>
-              {word.term} = {word.es}
+              {word.term} = {word.meaning}
             </Text>
             <ListenButton onPress={() => speak(word)} />
           </View>
-          {!isTermToEs && word.pron ? <Text style={styles.pron}>Se pronuncia «{word.pron}»</Text> : null}
+          {!isTermToEs && word.pron ? <Text style={styles.pron}>{t.quiz.pronounced(word.pron)}</Text> : null}
           <View style={styles.actions}>
-            <Button label="Listo" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
-            <Button label="Otra palabra" onPress={onNext} style={{ flex: 1 }} />
+            <Button label={t.done} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
+            <Button label={t.quiz.next} onPress={onNext} style={{ flex: 1 }} />
           </View>
         </View>
       ) : (
-        <Button label="No sé" variant="ghost" onPress={giveUp} />
+        <Button label={t.quiz.dontKnow} variant="ghost" onPress={giveUp} />
       )}
     </View>
   );
 }
 
 function ListenButton({ onPress }: { onPress: () => void }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Escuchar"
+      accessibilityLabel={t.listen}
       onPress={onPress}
       hitSlop={8}
       style={({ pressed }) => [styles.listen, pressed && { opacity: 0.6 }]}
     >
-      <Text style={styles.listenText}>Escuchar</Text>
+      <Text style={styles.listenText}>{t.listen}</Text>
     </Pressable>
   );
 }

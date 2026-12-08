@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LANGUAGES, type Word } from '../data/words';
+import type { Word } from '../data/words';
+import { formatWhen, useT } from '../i18n';
 import type { PermissionState } from '../lib/notifications';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import type { Settings } from '../lib/storage';
@@ -7,17 +8,6 @@ import { Button, Card } from '../ui/components';
 import { VoiceNotice } from '../ui/VoiceNotice';
 import type { LearnedFilter } from './LearnedScreen';
 import { colors, space } from '../ui/theme';
-
-function formatNext(at: number): string {
-  const d = new Date(at);
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const today = new Date();
-  const tomorrow = new Date();
-  tomorrow.setDate(today.getDate() + 1);
-  if (d.toDateString() === today.toDateString()) return `hoy a las ${time}`;
-  if (d.toDateString() === tomorrow.toDateString()) return `mañana a las ${time}`;
-  return d.toLocaleDateString('es-AR', { weekday: 'long' }) + ` a las ${time}`;
-}
 
 export function HomeScreen({
   words,
@@ -44,38 +34,38 @@ export function HomeScreen({
   onSettings: () => void;
   onEnableNotifications: () => void;
 }) {
+  const t = useT();
   const now = Date.now();
   const seen = words.filter((w) => progress[w.id]).length;
   const learned = words.filter((w) => (progress[w.id]?.box ?? 0) >= LEARNED_BOX).length;
   const due = words.filter((w) => progress[w.id] && progress[w.id].dueAt <= now).length;
 
   let status: string;
-  if (permission === 'unsupported') status = 'En la web no hay notificaciones. Probala en el teléfono con Expo Go.';
-  else if (permission === 'denied')
-    status = 'El teléfono tiene bloqueadas las notificaciones de la app. Activalas desde los ajustes del teléfono.';
-  else if (permission !== 'granted') status = 'Las notificaciones están desactivadas.';
-  else if (!settings.enabled) status = 'Pausaste las notificaciones en Ajustes.';
-  else if (nextAt) status = `La próxima palabra te llega ${formatNext(nextAt)}.`;
-  else status = 'Preparando las próximas notificaciones…';
+  if (permission === 'unsupported') status = t.home.statusWeb;
+  else if (permission === 'denied') status = t.home.statusDenied;
+  else if (permission !== 'granted') status = t.home.statusOff;
+  else if (!settings.enabled) status = t.home.statusPaused;
+  else if (nextAt) status = t.home.statusNext(formatWhen(t, nextAt));
+  else status = t.home.statusPreparing;
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
       <View style={styles.hero}>
         <Text style={styles.brand}>Okruchy</Text>
-        <Text style={styles.tagline}>Una palabra de {LANGUAGES[settings.lang].name} cuando menos lo esperás.</Text>
+        <Text style={styles.tagline}>{t.home.tagline(settings.lang)}</Text>
       </View>
 
       <View style={styles.stats}>
-        <Stat value={learned} label="aprendidas" onPress={() => onProgress('aprendidas')} />
-        <Stat value={seen} label="vistas" onPress={() => onProgress('aprendiendo')} />
-        <Stat value={due} label="para repasar" onPress={() => onProgress('repasar')} />
+        <Stat value={learned} label={t.home.learned} onPress={() => onProgress('aprendidas')} />
+        <Stat value={seen} label={t.home.seen} onPress={() => onProgress('aprendiendo')} />
+        <Stat value={due} label={t.home.due} onPress={() => onProgress('repasar')} />
       </View>
 
       <Card style={{ gap: space.sm }}>
         <Text style={styles.status}>{status}</Text>
         {permission === 'undetermined' || permission === 'denied' ? (
           <Button
-            label={permission === 'denied' ? 'Abrir ajustes del teléfono' : 'Activar notificaciones'}
+            label={permission === 'denied' ? t.home.openPhoneSettings : t.home.enableNotifications}
             variant="secondary"
             onPress={onEnableNotifications}
           />
@@ -84,24 +74,22 @@ export function HomeScreen({
 
       <VoiceNotice lang={settings.lang} />
 
-      <Button label="Practicar ahora" onPress={onPractice} />
+      <Button label={t.home.practice} onPress={onPractice} />
       <View style={styles.row}>
-        <Button label="Palabras" variant="secondary" onPress={onWords} style={{ flex: 1 }} />
-        <Button label="Ajustes" variant="secondary" onPress={onSettings} style={{ flex: 1 }} />
+        <Button label={t.home.words} variant="secondary" onPress={onWords} style={{ flex: 1 }} />
+        <Button label={t.home.settings} variant="secondary" onPress={onSettings} style={{ flex: 1 }} />
       </View>
-      <Text style={styles.footnote}>
-        Tocá los números de arriba para ver las palabras con su significado.{' '}
-        {activeCount === words.length ? `${words.length} palabras en práctica.` : `${activeCount} de ${words.length} palabras en práctica.`} Las que acertás vuelven cada vez más espaciadas; las que fallás, en media hora.
-      </Text>
+      <Text style={styles.footnote}>{t.home.footnote(activeCount, words.length)}</Text>
     </ScrollView>
   );
 }
 
 function Stat({ value, label, onPress }: { value: number; label: string; onPress: () => void }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${value} ${label}. Ver la lista`}
+      accessibilityLabel={`${value} ${label}. ${t.home.seeList}`}
       onPress={onPress}
       style={({ pressed }) => [styles.stat, pressed && { borderColor: colors.accent }]}
     >

@@ -15,12 +15,17 @@ describe('cleanCapturedText', () => {
 
 describe('guessLang', () => {
   it('reconoce el polaco por sus letras', () => {
-    expect(guessLang('dziękuję', 'en')).toBe('pl');
-    expect(guessLang('Łódź', 'en')).toBe('pl');
+    expect(guessLang('dziękuję', 'en', 'es')).toBe('pl');
+    expect(guessLang('Łódź', 'en', 'es')).toBe('pl');
+  });
+
+  it('reconoce el castellano por sus letras, salvo que sea el idioma nativo', () => {
+    expect(guessLang('mañana', 'en', 'pl')).toBe('es');
+    expect(guessLang('mañana', 'pl', 'es')).toBe('pl');
   });
 
   it('si no hay pistas usa el idioma que se está aprendiendo', () => {
-    expect(guessLang('kot', 'pl')).toBe('pl');
-    expect(guessLang('cat', 'en')).toBe('en');
+    expect(guessLang('kot', 'pl', 'es')).toBe('pl');
+    expect(guessLang('cat', 'en', 'es')).toBe('en');
   });
 });

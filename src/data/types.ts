@@ -1,4 +1,4 @@
-export type Lang = 'pl' | 'en';
+export type Lang = 'es' | 'en' | 'pl';
 
 export type Category =
   | 'mias'
@@ -18,22 +18,25 @@ export type Category =
   | 'cuerpo'
   | 'casa';
 
+/** Una palabra lista para preguntar: en el idioma que se aprende, con su significado en el idioma nativo. */
 export interface Word {
   id: string;
+  /** El idioma que se aprende. */
   lang: Lang;
-  /** La palabra o frase en el idioma que se aprende. */
+  /** La palabra o frase en ese idioma. */
   term: string;
-  /** El significado en castellano. Las alternativas van separadas por " / ". */
-  es: string;
+  /** El significado en el idioma nativo. Las alternativas van separadas por " / ". */
+  meaning: string;
   category: Category;
   /** Pronunciación aproximada para hispanohablantes. La sílaba fuerte va en mayúsculas. */
   pron?: string;
 }
 
-type Entry = [term: string, es: string, pron?: string];
-
-/** Arma las palabras de una categoría. Los ids del polaco no llevan prefijo para no perder el progreso ya guardado. */
-export function group(lang: Lang, category: Category, entries: Entry[]): Word[] {
-  const prefix = lang === 'pl' ? '' : `${lang}:`;
-  return entries.map(([term, es, pron]) => ({ id: `${prefix}${category}:${term}`, lang, term, es, category, pron }));
+/** Una palabra agregada a mano. Guarda en qué idioma está escrito el significado. */
+export interface CustomWord {
+  id: string;
+  lang: Lang;
+  term: string;
+  meaning: string;
+  native: Lang;
 }

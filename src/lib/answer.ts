@@ -70,9 +70,9 @@ function tolerance(length: number): number {
  * Si se pregunta "¿cómo se dice baño?", vale cualquier palabra de la lista con ese mismo significado.
  */
 export function acceptedAnswers(word: Word, direction: Direction, words: Word[]): string[] {
-  if (direction === 'term-es') return alternatives(word.es);
-  const meaning = normalize(word.es, true);
-  const same = words.filter((w) => w.lang === word.lang && normalize(w.es, true) === meaning);
+  if (direction === 'term-es') return alternatives(word.meaning);
+  const meaning = normalize(word.meaning, true);
+  const same = words.filter((w) => w.lang === word.lang && normalize(w.meaning, true) === meaning);
   return [...new Set([word.term, ...same.map((w) => w.term)].flatMap(alternatives))];
 }
 

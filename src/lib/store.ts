@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BUILTIN_WORDS, type Lang, type Word } from '../data/words';
+import { builtinWordsFor, type Lang, type Word } from '../data/words';
+import { deviceLang } from '../i18n';
 import { loadData, saveData, type AppData, type Settings } from './storage';
 import { review } from './srs';
 
@@ -10,7 +11,7 @@ export function useStore() {
   const [data, setData] = useState<AppData | null>(null);
 
   useEffect(() => {
-    loadData().then(setData);
+    loadData(deviceLang()).then(setData);
   }, []);
 
   useEffect(() => {
@@ -18,10 +19,24 @@ export function useStore() {
   }, [data]);
 
   const lang = data?.settings.lang ?? 'pl';
+  const native = data?.settings.native ?? 'es';
   const categories = data?.settings.categories;
+  const custom = data?.custom;
 
-  /** Todas las palabras de todos los idiomas. Las propias van primero: son las que más interesan. */
-  const allWords = useMemo<Word[]>(() => [...(data?.custom ?? []), ...BUILTIN_WORDS], [data?.custom]);
+  /**
+   * Todas las palabras de todos los idiomas, con el significado en el idioma nativo.
+   * Las propias van primero: son las que más interesan. Solo entran las que tienen
+   * el significado escrito en el idioma nativo actual.
+   */
+  const allWords = useMemo<Word[]>(
+    () => [
+      ...(custom ?? [])
+        .filter((w) => w.native === native)
+        .map((w): Word => ({ id: w.id, lang: w.lang, term: w.term, meaning: w.meaning, category: 'mias' })),
+      ...builtinWordsFor(native),
+    ],
+    [custom, native],
+  );
 
   /** Las del idioma que se está aprendiendo. */
   const words = useMemo<Word[]>(() => allWords.filter((w) => w.lang === lang), [allWords, lang]);
@@ -41,15 +56,15 @@ export function useStore() {
   }, []);
 
   /** Agrega una palabra propia. Sin idioma, va al que se está aprendiendo. */
-  const addWord = useCallback((term: string, es: string, wordLang?: Lang) => {
+  const addWord = useCallback((term: string, meaning: string, wordLang?: Lang) => {
     setData((d) => {
       if (!d) return d;
-      const word: Word = {
+      const word = {
         id: `mias:${Date.now()}`,
         lang: wordLang ?? d.settings.lang,
         term: term.trim(),
-        es: es.trim(),
-        category: 'mias',
+        meaning: meaning.trim(),
+        native: d.settings.native,
       };
       return { ...d, custom: [word, ...d.custom] };
     });

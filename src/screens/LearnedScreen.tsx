@@ -1,24 +1,13 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Word } from '../data/words';
+import { useT } from '../i18n';
 import { speak } from '../lib/speech';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import { BoxDots, Header, Segmented } from '../ui/components';
 import { colors, space } from '../ui/theme';
 
 export type LearnedFilter = 'aprendidas' | 'aprendiendo' | 'repasar';
-
-const EMPTY: Record<LearnedFilter, string> = {
-  aprendidas: 'Todavía no hay palabras aprendidas. Una palabra cuenta como aprendida cuando la acertaste varias veces seguidas, con días de por medio.',
-  aprendiendo: 'Todavía no empezaste ninguna palabra. Tocá Practicar ahora en el inicio o esperá la próxima notificación.',
-  repasar: 'No hay nada para repasar ahora. Las palabras vuelven solas cuando les toca.',
-};
-
-const HINT: Record<LearnedFilter, string> = {
-  aprendidas: 'Las que acertaste varias veces seguidas. Igual vuelven de vez en cuando, cada vez más espaciadas.',
-  aprendiendo: 'Las que ya viste pero todavía no se afirmaron.',
-  repasar: 'Las que ya tocan repasar.',
-};
 
 /** Lista de las palabras vistas con su significado, filtrada por cuánto se saben. */
 export function LearnedScreen({
@@ -32,6 +21,7 @@ export function LearnedScreen({
   initialFilter: LearnedFilter;
   onBack: () => void;
 }) {
+  const t = useT();
   const [filter, setFilter] = useState<LearnedFilter>(initialFilter);
 
   const lists = useMemo(() => {
@@ -59,36 +49,36 @@ export function LearnedScreen({
       contentContainerStyle={{ paddingBottom: space.xl }}
       ListHeaderComponent={
         <View>
-          <Header title="Tu progreso" onBack={onBack} />
+          <Header title={t.learned.title} onBack={onBack} />
           <View style={styles.top}>
             <Segmented
               options={[
-                { value: 'aprendidas', label: 'Aprendidas' },
-                { value: 'aprendiendo', label: 'Aprendiendo' },
-                { value: 'repasar', label: 'Repasar' },
+                { value: 'aprendidas', label: t.learned.filters.aprendidas },
+                { value: 'aprendiendo', label: t.learned.filters.aprendiendo },
+                { value: 'repasar', label: t.learned.filters.repasar },
               ]}
               value={filter}
               onChange={setFilter}
             />
             {list.length > 0 ? (
               <Text style={styles.hint}>
-                {list.length === 1 ? '1 palabra.' : `${list.length} palabras.`} {HINT[filter]} Tocá una para escucharla.
+                {t.learned.count(list.length)} {t.learned.hints[filter]} {t.learned.tapToListen}
               </Text>
             ) : null}
           </View>
         </View>
       }
-      ListEmptyComponent={<Text style={styles.empty}>{EMPTY[filter]}</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>{t.learned.empty[filter]}</Text>}
       renderItem={({ item }) => (
         <Pressable
           accessibilityRole="button"
-          accessibilityHint="Escuchar"
+          accessibilityHint={t.listen}
           onPress={() => speak(item)}
           style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.card }]}
         >
           <View style={{ flex: 1 }}>
             <Text style={styles.term}>{item.term}</Text>
-            <Text style={styles.meaning}>{item.es}</Text>
+            <Text style={styles.meaning}>{item.meaning}</Text>
           </View>
           <BoxDots box={progress[item.id].box} />
         </Pressable>

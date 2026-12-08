@@ -15,7 +15,7 @@ export const INTERVALS = [0, 4 * HOUR, 1 * DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 *
 export const MAX_BOX = INTERVALS.length - 1;
 /** Desde esta caja una palabra cuenta como aprendida. */
 export const LEARNED_BOX = 3;
-/** Desde esta caja también se pregunta al revés (del castellano al idioma que se aprende). */
+/** Desde esta caja también se pregunta al revés (del idioma nativo al que se aprende). */
 export const REVERSE_BOX = 2;
 /** Un acierto más lento que esto no sube de caja: la palabra todavía cuesta. */
 export const SLOW_MS = 8000;
@@ -32,7 +32,11 @@ export interface Progress {
 
 export type ProgressMap = Record<string, Progress>;
 
-/** term-es: se muestra la palabra y se pregunta qué significa. es-term: al revés. */
+/**
+ * term-es: se muestra la palabra y se pregunta qué significa. es-term: al revés.
+ * Los nombres vienen de cuando el significado era siempre en castellano; se mantienen
+ * porque quedan guardados en las notificaciones ya programadas.
+ */
 export type Direction = 'term-es' | 'es-term';
 
 export interface QuizItem {
@@ -173,9 +177,14 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
 
 /** Cuatro opciones: la correcta y tres distractores, preferentemente de la misma categoría. */
 export function buildOptions(word: Word, direction: Direction, words: Word[], rng: () => number = Math.random): string[] {
-  const field = direction === 'term-es' ? 'es' : 'term';
+  const field = direction === 'term-es' ? 'meaning' : 'term';
   const answer = word[field];
-  const pool = (list: Word[]) => shuffle(list.filter((w) => w.id !== word.id && w[field] !== answer), rng);
+  // Afuera las que también serían correctas: mismo significado o misma palabra.
+  const pool = (list: Word[]) =>
+    shuffle(
+      list.filter((w) => w.id !== word.id && w[field] !== answer && w.meaning !== word.meaning && w.term !== word.term),
+      rng,
+    );
   const sameCategory = pool(words.filter((w) => w.category === word.category));
   const others = pool(words.filter((w) => w.category !== word.category));
   const distractors: string[] = [];
@@ -187,9 +196,9 @@ export function buildOptions(word: Word, direction: Direction, words: Word[], rn
 }
 
 export function answerOf(word: Word, direction: Direction): string {
-  return direction === 'term-es' ? word.es : word.term;
+  return direction === 'term-es' ? word.meaning : word.term;
 }
 
 export function promptOf(word: Word, direction: Direction): string {
-  return direction === 'term-es' ? word.term : word.es;
+  return direction === 'term-es' ? word.term : word.meaning;
 }

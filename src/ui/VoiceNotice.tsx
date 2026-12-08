@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { LANGUAGES, type Lang } from '../data/words';
+import type { Lang } from '../data/words';
+import { useT } from '../i18n';
 import { openVoiceSettings, useVoiceStatus } from '../lib/speech';
 import { Card } from './components';
 import { colors, space } from './theme';
@@ -9,19 +10,15 @@ import { colors, space } from './theme';
  * sin ella, Android lee las palabras con la voz en inglés.
  */
 export function VoiceNotice({ lang }: { lang: Lang }) {
+  const t = useT();
   const status = useVoiceStatus(lang);
   if (status !== 'missing') return null;
-  const name = LANGUAGES[lang].name;
   return (
     <Card style={styles.card}>
-      <Text style={styles.title}>Falta la voz en {name}</Text>
-      <Text style={styles.text}>
-        Tu teléfono no tiene instalada la voz en {name}, así que lee las palabras con acento inglés. En Ajustes del
-        teléfono, entrá a Salida de texto a voz, tocá el engranaje del motor de Google, Instalar datos de voz, y bajá{' '}
-        {name}.
-      </Text>
+      <Text style={styles.title}>{t.voice.missingTitle(lang)}</Text>
+      <Text style={styles.text}>{t.voice.missingText(lang)}</Text>
       <Pressable accessibilityRole="button" onPress={openVoiceSettings} hitSlop={8}>
-        <Text style={styles.link}>Abrir ajustes de voz</Text>
+        <Text style={styles.link}>{t.voice.openSettings}</Text>
       </Pressable>
     </Card>
   );

@@ -16,9 +16,11 @@ import { nextItem, REVERSE_BOX, type QuizItem } from './src/lib/srs';
 import type { AppData } from './src/lib/storage';
 import { useStore } from './src/lib/store';
 import { useIncomingText } from './modules/text-intent';
+import { I18nContext, STRINGS } from './src/i18n';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LearnedScreen, type LearnedFilter } from './src/screens/LearnedScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { WordsScreen } from './src/screens/WordsScreen';
@@ -53,6 +55,15 @@ export default function App() {
 
 function Main() {
   const store = useStore();
+  const t = STRINGS[store.data?.settings.native ?? 'es'];
+  return (
+    <I18nContext.Provider value={t}>
+      <Screens store={store} />
+    </I18nContext.Provider>
+  );
+}
+
+function Screens({ store }: { store: ReturnType<typeof useStore> }) {
   const { data, allWords, words, activeWords } = store;
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -124,9 +135,9 @@ function Main() {
       .catch(() => {});
   }, [loaded, foregroundTick, openQuiz]);
 
-  // La primera vez que se abre la app se piden los permisos.
+  // La primera vez que se abre la app, después de elegir los idiomas, se piden los permisos.
   useEffect(() => {
-    if (!data || askedPermission.current) return;
+    if (!data || !data.settings.onboarded || askedPermission.current) return;
     askedPermission.current = true;
     if (Object.keys(data.progress).length === 0) requestPermission().then(setPermission).catch(() => {});
   }, [data]);
@@ -136,7 +147,7 @@ function Main() {
   useEffect(() => {
     if (!data) return;
     const timer = setTimeout(() => {
-      reschedule(activeWords, data.progress, data.settings)
+      reschedule(activeWords, data.progress, data.settings, STRINGS[data.settings.native])
         .then(setNextAt)
         .catch(() => setNextAt(null));
     }, 1500);
@@ -158,6 +169,15 @@ function Main() {
       <View style={styles.loading}>
         <ActivityIndicator color={colors.accent} />
       </View>
+    );
+  }
+
+  if (!data.settings.onboarded) {
+    return (
+      <OnboardingScreen
+        initialNative={data.settings.native}
+        onDone={(native, lang) => store.updateSettings({ native, lang, onboarded: true })}
+      />
     );
   }
 
@@ -203,6 +223,7 @@ function Main() {
           key={screen.key}
           text={screen.text}
           currentLang={data.settings.lang}
+          native={data.settings.native}
           onAdd={store.addWord}
           onDone={goHome}
         />
@@ -213,10 +234,11 @@ function Main() {
       return (
         <WordsScreen
           lang={data.settings.lang}
+          native={data.settings.native}
           words={words}
           activeCategories={data.settings.categories}
           progress={data.progress}
-          onAdd={(term, es) => store.addWord(term, es)}
+          onAdd={(term, meaning) => store.addWord(term, meaning)}
           onRemove={store.removeWord}
           onBack={goHome}
         />
@@ -230,7 +252,7 @@ function Main() {
           onTest={() => {
             const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, []);
             const word = words.find((w) => w.id === item?.wordId) ?? activeWords[0] ?? words[0];
-            sendTest(word).catch(() => {});
+            sendTest(word, STRINGS[data.settings.native]).catch(() => {});
           }}
           onEnableNotifications={enableNotifications}
           onReset={store.resetProgress}

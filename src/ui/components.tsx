@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from './theme';
+import { useT } from '../i18n';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
 
@@ -36,11 +37,12 @@ export function Button({
 }
 
 export function Header({ title, onBack }: { title: string; onBack?: () => void }) {
+  const t = useT();
   return (
     <View style={styles.header}>
       {onBack ? (
         <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12}>
-          <Text style={styles.back}>Volver</Text>
+          <Text style={styles.back}>{t.back}</Text>
         </Pressable>
       ) : null}
       <Text style={styles.headerTitle}>{title}</Text>
@@ -80,10 +82,11 @@ export function Stepper({
 }
 
 function StepButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label === '+' ? 'Más' : 'Menos'}
+      accessibilityLabel={label === '+' ? t.more : t.less}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [styles.stepButton, pressed && { opacity: 0.6 }, disabled && { opacity: 0.3 }]}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { CATEGORIES, LANGUAGES, type Lang } from '../data/words';
+import { CATEGORIES, LANG_CODES, type Lang } from '../data/words';
+import { ENDONYM, useT } from '../i18n';
 import type { PermissionState } from '../lib/notifications';
 import type { AnswerMode, Settings } from '../lib/storage';
 import { Button, Card, Header, Segmented, Stepper } from '../ui/components';
@@ -8,16 +9,16 @@ import { colors, space } from '../ui/theme';
 
 const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
-const MODE_HINTS: Record<AnswerMode, string> = {
-  opciones: 'Siempre elegís entre cuatro opciones.',
-  mixto: 'Las palabras nuevas son con opciones. Cuando ya las conocés un poco, las escribís.',
-  escribir: 'Siempre escribís la respuesta. Se perdonan los acentos y un error de tipeo.',
-};
-
 const LEVELS = [
-  { level: 1, title: 'Básico', categories: CATEGORIES.filter((c) => c.level === 1) },
-  { level: 2, title: 'Avanzado', categories: CATEGORIES.filter((c) => c.level === 2) },
+  { level: 1, categories: CATEGORIES.filter((c) => c.level === 1) },
+  { level: 2, categories: CATEGORIES.filter((c) => c.level === 2) },
 ];
+
+/** Al cambiar el idioma nativo, si coincide con el que se aprende, se pasa a aprender otro. */
+export function nativeChange(native: Lang, target: Lang): { native: Lang; lang: Lang } {
+  if (native !== target) return { native, lang: target };
+  return { native, lang: native === 'pl' ? 'es' : 'pl' };
+}
 
 export function SettingsScreen({
   settings,
@@ -36,44 +37,51 @@ export function SettingsScreen({
   onReset: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const [confirmReset, setConfirmReset] = useState(false);
   const [testSent, setTestSent] = useState(false);
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
-      <Header title="Ajustes" onBack={onBack} />
+      <Header title={t.settings.title} onBack={onBack} />
       <View style={styles.body}>
         <Card style={{ gap: space.sm }}>
-          <Text style={styles.label}>Idioma que estás aprendiendo</Text>
+          <Text style={styles.label}>{t.settings.targetLabel}</Text>
           <Segmented
-            options={(Object.keys(LANGUAGES) as Lang[]).map((l) => ({ value: l, label: LANGUAGES[l].label }))}
+            options={LANG_CODES.filter((l) => l !== settings.native).map((l) => ({ value: l, label: t.langLabel[l] }))}
             value={settings.lang}
             onChange={(lang) => onChange({ lang })}
           />
-          <Text style={styles.hint}>Cada idioma guarda su propio progreso y sus propias palabras.</Text>
+          <Text style={styles.hint}>{t.settings.targetHint}</Text>
         </Card>
 
         <Card style={{ gap: space.sm }}>
-          <Text style={styles.label}>Cómo contestar</Text>
+          <Text style={styles.label}>{t.settings.nativeLabel}</Text>
           <Segmented
-            options={[
-              { value: 'opciones', label: 'Opciones' },
-              { value: 'mixto', label: 'Mixto' },
-              { value: 'escribir', label: 'Escribir' },
-            ]}
+            options={LANG_CODES.map((l) => ({ value: l, label: ENDONYM[l] }))}
+            value={settings.native}
+            onChange={(native) => onChange(nativeChange(native, settings.lang))}
+          />
+          <Text style={styles.hint}>{t.settings.nativeHint}</Text>
+        </Card>
+
+        <Card style={{ gap: space.sm }}>
+          <Text style={styles.label}>{t.settings.answerLabel}</Text>
+          <Segmented
+            options={(['opciones', 'mixto', 'escribir'] as AnswerMode[]).map((m) => ({ value: m, label: t.settings.modes[m] }))}
             value={settings.answerMode}
             onChange={(answerMode: AnswerMode) => onChange({ answerMode })}
           />
-          <Text style={styles.hint}>{MODE_HINTS[settings.answerMode]}</Text>
+          <Text style={styles.hint}>{t.settings.modeHints[settings.answerMode]}</Text>
         </Card>
 
         <Card>
-          <Text style={styles.label}>Categorías</Text>
-          <Text style={styles.hint}>Las que actives entran en las preguntas. Tus palabras entran siempre.</Text>
+          <Text style={styles.label}>{t.settings.categoriesLabel}</Text>
+          <Text style={styles.hint}>{t.settings.categoriesHint}</Text>
           {LEVELS.map((level) => (
             <View key={level.level} style={{ paddingTop: space.md }}>
               <View style={styles.levelRow}>
-                <Text style={styles.levelTitle}>{level.title}</Text>
+                <Text style={styles.levelTitle}>{level.level === 1 ? t.settings.basic : t.settings.advanced}</Text>
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={8}
@@ -88,13 +96,15 @@ export function SettingsScreen({
                   }}
                 >
                   <Text style={styles.link}>
-                    {level.categories.every((c) => settings.categories.includes(c.id)) ? 'Desactivar todas' : 'Activar todas'}
+                    {level.categories.every((c) => settings.categories.includes(c.id))
+                      ? t.settings.disableAll
+                      : t.settings.enableAll}
                   </Text>
                 </Pressable>
               </View>
               {level.categories.map((c) => (
                 <View key={c.id} style={styles.switchRow}>
-                  <Text style={styles.category}>{c.label}</Text>
+                  <Text style={styles.category}>{t.categories[c.id]}</Text>
                   <Switch
                     value={settings.categories.includes(c.id)}
                     onValueChange={(on) =>
@@ -115,7 +125,7 @@ export function SettingsScreen({
 
         <Card>
           <View style={styles.switchRow}>
-            <Text style={styles.label}>Notificaciones</Text>
+            <Text style={styles.label}>{t.settings.notifications}</Text>
             <Switch
               value={settings.enabled}
               onValueChange={(enabled) => onChange({ enabled })}
@@ -124,14 +134,14 @@ export function SettingsScreen({
             />
           </View>
           <Stepper
-            label="Por día"
+            label={t.settings.perDay}
             value={settings.perDay}
             min={1}
             max={12}
             onChange={(perDay) => onChange({ perDay })}
           />
           <Stepper
-            label="Desde"
+            label={t.settings.from}
             value={settings.startHour}
             min={5}
             max={settings.endHour - 1}
@@ -139,42 +149,40 @@ export function SettingsScreen({
             onChange={(startHour) => onChange({ startHour })}
           />
           <Stepper
-            label="Hasta"
+            label={t.settings.to}
             value={settings.endHour}
             min={settings.startHour + 1}
             max={24}
             format={hour}
             onChange={(endHour) => onChange({ endHour })}
           />
-          <Text style={styles.hint}>
-            Llegan en momentos al azar dentro de ese horario, repartidas a lo largo del día.
-          </Text>
+          <Text style={styles.hint}>{t.settings.scheduleHint}</Text>
         </Card>
 
         <Card>
           <Stepper
-            label="Nuevas por día"
+            label={t.settings.newPerDay}
             value={settings.newPerDay}
             min={1}
             max={20}
             onChange={(newPerDay) => onChange({ newPerDay })}
           />
-          <Text style={styles.hint}>El resto de las preguntas son repasos de palabras que ya viste.</Text>
+          <Text style={styles.hint}>{t.settings.newPerDayHint}</Text>
         </Card>
 
         <Card style={{ gap: space.sm }}>
-          <Text style={styles.label}>Probar</Text>
+          <Text style={styles.label}>{t.settings.test}</Text>
           {permission === 'unsupported' ? (
-            <Text style={styles.hint}>Las notificaciones solo funcionan en el teléfono.</Text>
+            <Text style={styles.hint}>{t.settings.testPhoneOnly}</Text>
           ) : permission !== 'granted' ? (
             <Button
-              label={permission === 'denied' ? 'Abrir ajustes del teléfono' : 'Activar notificaciones'}
+              label={permission === 'denied' ? t.home.openPhoneSettings : t.home.enableNotifications}
               variant="secondary"
               onPress={onEnableNotifications}
             />
           ) : (
             <Button
-              label={testSent ? 'Llega en 5 segundos' : 'Mandarme una ahora'}
+              label={testSent ? t.settings.testSent : t.settings.testSend}
               variant="secondary"
               onPress={() => {
                 onTest();
@@ -186,10 +194,10 @@ export function SettingsScreen({
         </Card>
 
         <Card style={{ gap: space.sm }}>
-          <Text style={styles.label}>Empezar de cero</Text>
-          <Text style={styles.hint}>Borra el progreso de todas las palabras. Tus palabras agregadas se mantienen.</Text>
+          <Text style={styles.label}>{t.settings.reset}</Text>
+          <Text style={styles.hint}>{t.settings.resetHint}</Text>
           <Button
-            label={confirmReset ? 'Tocá de nuevo para confirmar' : 'Borrar progreso'}
+            label={confirmReset ? t.settings.resetConfirm : t.settings.resetButton}
             variant="secondary"
             onPress={() => {
               if (confirmReset) {

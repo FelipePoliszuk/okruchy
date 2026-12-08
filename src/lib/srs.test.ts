@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_WORDS, CATEGORIES, type Word } from '../data/words';
+import { builtinWords, CATEGORIES, LANG_CODES, type Word } from '../data/words';
 import { makeSlots } from './schedule';
 import {
   INTERVALS,
@@ -16,13 +16,14 @@ import {
 const NOW = new Date(2026, 11, 7, 12, 0, 0).getTime();
 const HOUR = 60 * 60 * 1000;
 const fixedRng = () => 0.42;
+const PAIRS = LANG_CODES.flatMap((t) => LANG_CODES.filter((n) => n !== t).map((n) => [t, n] as const));
 
 const words: Word[] = [
-  { id: 'a', lang: 'pl', term: 'dziękuję', es: 'gracias', category: 'saludos' },
-  { id: 'b', lang: 'pl', term: 'cześć', es: 'hola', category: 'saludos' },
-  { id: 'c', lang: 'pl', term: 'tak', es: 'sí', category: 'saludos' },
-  { id: 'd', lang: 'pl', term: 'jeden', es: 'uno', category: 'numeros' },
-  { id: 'e', lang: 'pl', term: 'dwa', es: 'dos', category: 'numeros' },
+  { id: 'a', lang: 'pl', term: 'dziękuję', meaning: 'gracias', category: 'saludos' },
+  { id: 'b', lang: 'pl', term: 'cześć', meaning: 'hola', category: 'saludos' },
+  { id: 'c', lang: 'pl', term: 'tak', meaning: 'sí', category: 'saludos' },
+  { id: 'd', lang: 'pl', term: 'jeden', meaning: 'uno', category: 'numeros' },
+  { id: 'e', lang: 'pl', term: 'dwa', meaning: 'dos', category: 'numeros' },
 ];
 
 describe('review', () => {
@@ -96,28 +97,50 @@ describe('planItems', () => {
 
 describe('buildOptions', () => {
   it('da cuatro opciones distintas que incluyen la correcta', () => {
-    for (const word of BUILTIN_WORDS) {
-      const sameLang = BUILTIN_WORDS.filter((w) => w.lang === word.lang);
-      for (const dir of ['term-es', 'es-term'] as const) {
-        const options = buildOptions(word, dir, sameLang);
-        expect(options).toHaveLength(4);
-        expect(new Set(options).size).toBe(4);
-        expect(options).toContain(dir === 'term-es' ? word.es : word.term);
+    for (const [target, native] of PAIRS) {
+      const list = builtinWords(target, native);
+      for (const word of list) {
+        for (const dir of ['term-es', 'es-term'] as const) {
+          const options = buildOptions(word, dir, list);
+          expect(options).toHaveLength(4);
+          expect(new Set(options).size).toBe(4);
+          expect(options).toContain(dir === 'term-es' ? word.meaning : word.term);
+        }
       }
     }
+  });
+
+  it('no ofrece como distractor otra palabra con el mismo significado', () => {
+    const list: Word[] = [
+      { id: 'a', lang: 'es', term: 'perdón', meaning: 'przepraszam', category: 'saludos' },
+      { id: 'b', lang: 'es', term: 'disculpe', meaning: 'przepraszam', category: 'saludos' },
+      ...words.map((w) => ({ ...w, lang: 'es' as const })),
+    ];
+    for (let i = 0; i < 20; i++) expect(buildOptions(list[0], 'es-term', list)).not.toContain('disculpe');
   });
 });
 
 describe('vocabulario', () => {
-  it('no tiene ids repetidos', () => {
-    expect(new Set(BUILTIN_WORDS.map((w) => w.id)).size).toBe(BUILTIN_WORDS.length);
+  it('no tiene ids repetidos y no deja significados vacíos', () => {
+    for (const [target, native] of PAIRS) {
+      const list = builtinWords(target, native);
+      expect(new Set(list.map((w) => w.id)).size, `${target} desde ${native}`).toBe(list.length);
+      for (const w of list) expect(w.meaning.trim(), w.id).not.toBe('');
+    }
   });
 
-  it('tiene palabras de cada categoría en cada idioma', () => {
-    for (const lang of ['pl', 'en'] as const) {
+  it('mantiene los ids de antes, para no perder el progreso guardado', () => {
+    const ids = new Set([...builtinWords('pl', 'es'), ...builtinWords('en', 'es')].map((w) => w.id));
+    for (const id of ['saludos:cześć', 'saludos:proszę', 'verbos:iść', 'cuerpo:ręka', 'en:saludos:hello', 'en:cuerpo:arm']) {
+      expect(ids.has(id), id).toBe(true);
+    }
+  });
+
+  it('tiene palabras de cada categoría en cada combinación de idiomas', () => {
+    for (const [target, native] of PAIRS) {
       for (const c of CATEGORIES.filter((c) => c.id !== 'mias')) {
-        const count = BUILTIN_WORDS.filter((w) => w.lang === lang && w.category === c.id).length;
-        expect(count, `${lang} ${c.id}`).toBeGreaterThanOrEqual(4);
+        const count = builtinWords(target, native).filter((w) => w.category === c.id).length;
+        expect(count, `${target} desde ${native}: ${c.id}`).toBeGreaterThanOrEqual(4);
       }
     }
   });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CATEGORIES, LANGUAGES, type Category, type Lang, type Word } from '../data/words';
+import { CATEGORIES, type Category, type Lang, type Word } from '../data/words';
+import { useT } from '../i18n';
 import { speak } from '../lib/speech';
 import type { ProgressMap } from '../lib/srs';
 import { translationHint, useAutoTranslation } from '../lib/useTranslation';
@@ -10,6 +11,7 @@ import { colors, radius, space } from '../ui/theme';
 
 export function WordsScreen({
   lang,
+  native,
   words,
   activeCategories,
   progress,
@@ -18,21 +20,23 @@ export function WordsScreen({
   onBack,
 }: {
   lang: Lang;
+  native: Lang;
   words: Word[];
   activeCategories: Category[];
   progress: ProgressMap;
-  onAdd: (term: string, es: string) => void;
+  onAdd: (term: string, meaning: string) => void;
   onRemove: (id: string) => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const sections = useMemo(
     () =>
       CATEGORIES.map((c) => ({
-        title: c.label,
+        title: t.categories[c.id],
         active: c.id === 'mias' || activeCategories.includes(c.id),
         data: words.filter((w) => w.category === c.id),
       })).filter((s) => s.data.length > 0),
-    [words, activeCategories],
+    [words, activeCategories, t],
   );
 
   return (
@@ -44,9 +48,9 @@ export function WordsScreen({
       contentContainerStyle={{ paddingBottom: space.xl }}
       ListHeaderComponent={
         <View>
-          <Header title="Palabras" onBack={onBack} />
-          <AddWordForm lang={lang} onAdd={onAdd} />
-          <Text style={styles.tip}>Tocá una palabra para escucharla.</Text>
+          <Header title={t.words.title} onBack={onBack} />
+          <AddWordForm lang={lang} native={native} onAdd={onAdd} />
+          <Text style={styles.tip}>{t.words.tapToListen}</Text>
           <View style={styles.notice}>
             <VoiceNotice lang={lang} />
           </View>
@@ -55,25 +59,25 @@ export function WordsScreen({
       renderSectionHeader={({ section }) => (
         <Text style={[styles.section, !section.active && styles.inactive]}>
           {section.title}
-          {section.active ? '' : ' · no entra en las preguntas'}
+          {section.active ? '' : t.words.notInQuiz}
         </Text>
       )}
       renderItem={({ item }) => (
         <Pressable
           accessibilityRole="button"
-          accessibilityHint="Escuchar"
+          accessibilityHint={t.listen}
           onPress={() => speak(item)}
           style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.card }]}
         >
           <View style={{ flex: 1 }}>
             <Text style={styles.term}>{item.term}</Text>
-            <Text style={styles.es}>{item.es}</Text>
+            <Text style={styles.es}>{item.meaning}</Text>
           </View>
           <View style={styles.right}>
-            {progress[item.id] ? <BoxDots box={progress[item.id].box} /> : <Text style={styles.fresh}>Nueva</Text>}
+            {progress[item.id] ? <BoxDots box={progress[item.id].box} /> : <Text style={styles.fresh}>{t.words.fresh}</Text>}
             {item.category === 'mias' ? (
               <Pressable accessibilityRole="button" onPress={() => onRemove(item.id)} hitSlop={8}>
-                <Text style={styles.remove}>Quitar</Text>
+                <Text style={styles.remove}>{t.words.remove}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -86,22 +90,25 @@ export function WordsScreen({
 /** Formulario para agregar una palabra propia, con traducción automática. */
 export function AddWordForm({
   lang,
+  native,
   initialTerm = '',
   onAdd,
-  title = 'Agregar una palabra tuya',
-  hint = 'Va primero en la fila: es la próxima nueva que te va a llegar.',
+  title,
+  hint,
 }: {
   lang: Lang;
+  native: Lang;
   initialTerm?: string;
-  onAdd: (term: string, es: string) => void;
+  onAdd: (term: string, meaning: string) => void;
   title?: string;
   hint?: string;
 }) {
+  const t = useT();
   const [term, setTerm] = useState(initialTerm);
   const [es, setEs] = useState('');
   /** Cuando se escribe el significado a mano, la traducción automática deja de pisarlo. */
   const [esTouched, setEsTouched] = useState(false);
-  const translation = useAutoTranslation(term, lang);
+  const translation = useAutoTranslation(term, lang, native);
 
   useEffect(() => {
     if (!esTouched) setEs(translation.status === 'done' ? translation.text : '');
@@ -118,12 +125,12 @@ export function AddWordForm({
 
   return (
     <Card style={styles.form}>
-      <Text style={styles.formTitle}>{title}</Text>
-      <Text style={styles.formHint}>{hint}</Text>
+      <Text style={styles.formTitle}>{title ?? t.words.addTitle}</Text>
+      <Text style={styles.formHint}>{hint ?? t.words.addHint}</Text>
       <TextInput
         value={term}
         onChangeText={setTerm}
-        placeholder={`En ${LANGUAGES[lang].name} (por ejemplo: ${lang === 'pl' ? 'kot' : 'cat'})`}
+        placeholder={t.words.termPlaceholder(lang)}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         style={styles.input}
@@ -134,16 +141,16 @@ export function AddWordForm({
           setEs(v);
           setEsTouched(v.length > 0);
         }}
-        placeholder="Qué significa (por ejemplo: gato)"
+        placeholder={t.words.meaningPlaceholder}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         onSubmitEditing={add}
         style={styles.input}
       />
       {!esTouched && translation.status !== 'idle' ? (
-        <Text style={styles.formHint}>{translationHint(translation)}</Text>
+        <Text style={styles.formHint}>{translationHint(translation, t)}</Text>
       ) : null}
-      <Button label="Agregar" onPress={add} disabled={!canAdd} />
+      <Button label={t.words.add} onPress={add} disabled={!canAdd} />
     </Card>
   );
 }

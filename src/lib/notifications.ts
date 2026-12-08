@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { LANGUAGES, type Word } from '../data/words';
+import type { Word } from '../data/words';
+import type { Strings } from '../i18n';
 import { makeSlots } from './schedule';
 import { planItems, promptOf, type Direction, type ProgressMap, type QuizItem } from './srs';
 import type { Settings } from './storage';
@@ -32,11 +33,11 @@ let channelId: string | undefined;
  * Crea el canal de Android. En Expo Go (SDK 58) crear canales falla con un error interno;
  * en ese caso se sigue sin canal propio y Android usa el canal genérico, que también funciona.
  */
-async function ensureChannel(): Promise<void> {
+async function ensureChannel(name = 'Okruchy'): Promise<void> {
   if (Platform.OS !== 'android' || channelId) return;
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Palabras para repasar',
+      name,
       importance: Notifications.AndroidImportance.HIGH,
     });
     channelId = CHANNEL_ID;
@@ -72,28 +73,33 @@ export async function enableOrOpenSettings(): Promise<PermissionState> {
   return state;
 }
 
-function contentFor(word: Word, direction: Direction): Notifications.NotificationContentInput {
+function contentFor(word: Word, direction: Direction, t: Strings): Notifications.NotificationContentInput {
   return {
-    title: direction === 'term-es' ? '¿Qué significa?' : `¿Cómo se dice en ${LANGUAGES[word.lang].name}?`,
+    title: direction === 'term-es' ? t.quiz.whatDoesItMean : t.quiz.howDoYouSay(word.lang),
     body: promptOf(word, direction),
     data: { wordId: word.id, direction },
   };
 }
 
 /** Borra lo programado y vuelve a armar los próximos días con el progreso actual. */
-export async function reschedule(words: Word[], progress: ProgressMap, settings: Settings): Promise<number | null> {
+export async function reschedule(
+  words: Word[],
+  progress: ProgressMap,
+  settings: Settings,
+  t: Strings,
+): Promise<number | null> {
   if (!notificationsSupported) return null;
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!settings.enabled || (await getPermission()) !== 'granted') return null;
 
-  await ensureChannel();
+  await ensureChannel(t.notifications.channel);
   const byId = new Map(words.map((w) => [w.id, w]));
   const plan = planItems(words, progress, makeSlots(Date.now(), DAYS_AHEAD, settings), settings.newPerDay);
   for (const item of plan) {
     const word = byId.get(item.wordId);
     if (!word) continue;
     await Notifications.scheduleNotificationAsync({
-      content: contentFor(word, item.direction),
+      content: contentFor(word, item.direction, t),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId },
     });
   }
@@ -101,11 +107,11 @@ export async function reschedule(words: Word[], progress: ProgressMap, settings:
 }
 
 /** Manda una notificación de prueba en pocos segundos. */
-export async function sendTest(word: Word, seconds = 5): Promise<void> {
+export async function sendTest(word: Word, t: Strings, seconds = 5): Promise<void> {
   if (!notificationsSupported) return;
-  await ensureChannel();
+  await ensureChannel(t.notifications.channel);
   await Notifications.scheduleNotificationAsync({
-    content: contentFor(word, 'term-es'),
+    content: contentFor(word, 'term-es', t),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: Date.now() + seconds * 1000,

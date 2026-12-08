@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_WORDS, type Word } from '../data/words';
+import { builtinWords, LANG_CODES, type Word } from '../data/words';
 import { acceptedAnswers, alternatives, checkTyped, distance, normalize } from './answer';
 
-const w = (id: string, term: string, es: string, lang: Word['lang'] = 'pl'): Word => ({
+const w = (id: string, term: string, meaning: string, lang: Word['lang'] = 'pl'): Word => ({
   id,
   term,
-  es,
+  meaning,
   lang,
   category: 'saludos',
 });
@@ -74,11 +74,14 @@ describe('acceptedAnswers', () => {
   });
 
   it('funciona con todo el vocabulario', () => {
-    for (const word of BUILTIN_WORDS) {
-      expect(checkTyped(word.term, acceptedAnswers(word, 'es-term', BUILTIN_WORDS)).verdict).toBe('exact');
-      expect(checkTyped(alternatives(word.es)[0], acceptedAnswers(word, 'term-es', BUILTIN_WORDS)).verdict).toBe(
-        'exact',
-      );
+    for (const target of LANG_CODES) {
+      for (const native of LANG_CODES.filter((n) => n !== target)) {
+        const list = builtinWords(target, native);
+        for (const word of list) {
+          expect(checkTyped(alternatives(word.term)[0], acceptedAnswers(word, 'es-term', list)).verdict).toBe('exact');
+          expect(checkTyped(alternatives(word.meaning)[0], acceptedAnswers(word, 'term-es', list)).verdict).toBe('exact');
+        }
+      }
     }
   });
 });

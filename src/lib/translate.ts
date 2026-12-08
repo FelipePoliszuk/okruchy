@@ -1,13 +1,13 @@
 import type { Lang } from '../data/words';
 
 /**
- * Traduce al castellano con MyMemory, un servicio gratuito que no pide clave.
+ * Traduce con MyMemory, un servicio gratuito que no pide clave.
  * Devuelve null si no hay conexión o el servicio no encontró nada.
  */
-export async function translateToSpanish(text: string, from: Lang, signal?: AbortSignal): Promise<string | null> {
+export async function translate(text: string, from: Lang, to: Lang, signal?: AbortSignal): Promise<string | null> {
   const q = text.trim();
-  if (!q) return null;
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${from}|es`;
+  if (!q || from === to) return null;
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${from}|${to}`;
   try {
     const res = await fetch(url, { signal });
     if (!res.ok) return null;
