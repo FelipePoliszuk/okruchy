@@ -129,7 +129,7 @@ function itemFromNotification(notification: Notifications.Notification): QuizIte
 }
 
 /**
- * Busca la notificación de Słówko más reciente que sigue en la barra del teléfono,
+ * Busca la notificación de Okruchy más reciente que sigue en la barra del teléfono,
  * la saca de la barra y devuelve su pregunta.
  *
  * Sirve para abrir la app a mano en vez de tocar la notificación: en Android,

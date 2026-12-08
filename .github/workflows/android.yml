@@ -1,7 +1,7 @@
 name: APK de Android
 
-# Arma un APK instalable con la app completa (incluido el menú "Słówko" al seleccionar texto,
-# que no funciona en Expo Go). Se descarga desde la pestaña Actions, en "Artifacts", como slowko.apk.
+# Arma un APK instalable con la app completa (incluido el menú "Okruchy" al seleccionar texto,
+# que no funciona en Expo Go). Se descarga desde la pestaña Actions, en "Artifacts", como okruchy.apk.
 on:
   workflow_dispatch:
   push:
@@ -46,11 +46,11 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
 
       - name: Renombrar el APK
-        run: mv android/app/build/outputs/apk/release/app-release.apk slowko.apk
+        run: mv android/app/build/outputs/apk/release/app-release.apk okruchy.apk
 
       # Se sube el APK suelto, sin zip, para poder bajarlo e instalarlo directo desde el teléfono.
       - uses: actions/upload-artifact@v7
         with:
-          path: slowko.apk
+          path: okruchy.apk
           archive: false
           retention-days: 30

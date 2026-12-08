@@ -6,7 +6,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
  * Entrega a JavaScript el texto que llega desde otra app:
- * - "Słówko" en el menú que aparece al seleccionar texto (ACTION_PROCESS_TEXT).
+ * - "Okruchy" en el menú que aparece al seleccionar texto (ACTION_PROCESS_TEXT).
  * - Compartir texto con la app (ACTION_SEND con text/plain).
  */
 class TextIntentModule : Module() {

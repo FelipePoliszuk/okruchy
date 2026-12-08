@@ -35,7 +35,19 @@ export const DEFAULT_SETTINGS: Settings = {
   answerMode: 'mixto',
 };
 
-const KEY = 'slowko:v1';
+const KEY = 'okruchy:v1';
+/** Dónde se guardaba antes de que la app se llamara Okruchy. Se lee una vez y se pasa a la clave nueva. */
+const OLD_KEYS = ['slowko:v1'];
+
+async function readSaved(): Promise<string | null> {
+  const raw = await AsyncStorage.getItem(KEY);
+  if (raw) return raw;
+  for (const old of OLD_KEYS) {
+    const legacy = await AsyncStorage.getItem(old);
+    if (legacy) return legacy;
+  }
+  return null;
+}
 
 /** Las palabras propias de la primera versión guardaban el término en "pl" y no tenían idioma. */
 function migrateWord(w: Word & { pl?: string }): Word {
@@ -44,7 +56,7 @@ function migrateWord(w: Word & { pl?: string }): Word {
 
 export async function loadData(): Promise<AppData> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    const raw = await readSaved();
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppData>;
       return {

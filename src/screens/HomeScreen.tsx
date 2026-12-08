@@ -57,7 +57,7 @@ export function HomeScreen({
   return (
     <ScrollView contentContainerStyle={styles.screen}>
       <View style={styles.hero}>
-        <Text style={styles.brand}>Słówko</Text>
+        <Text style={styles.brand}>Okruchy</Text>
         <Text style={styles.tagline}>Una palabra de {LANGUAGES[settings.lang].name} cuando menos lo esperás.</Text>
       </View>
 

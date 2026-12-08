@@ -86,7 +86,7 @@ function Main() {
     }
   }, []);
 
-  // Texto mandado desde otra app (seleccionar y elegir Słówko, o Compartir): se traduce y se ofrece agregarlo.
+  // Texto mandado desde otra app (seleccionar y elegir Okruchy, o Compartir): se traduce y se ofrece agregarlo.
   const openCapture = useCallback((text: string) => {
     quizKey.current += 1;
     setScreen({ name: 'capture', text, key: quizKey.current });
@@ -108,7 +108,7 @@ function Main() {
     return () => sub.remove();
   }, []);
 
-  // Al abrir la app, o al volver a ella, si quedó una notificación de Słówko en la barra
+  // Al abrir la app, o al volver a ella, si quedó una notificación de Okruchy en la barra
   // se abre su pregunta. No interrumpe si ya se está contestando otra.
   const screenName = useRef(screen.name);
   screenName.current = screen.name;

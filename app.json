@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "Słówko",
-    "slug": "slowko",
+    "name": "Okruchy",
+    "slug": "okruchy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.slowko.app"
+      "bundleIdentifier": "com.okruchy.app"
     },
     "android": {
-      "package": "com.slowko.app",
+      "package": "com.okruchy.app",
       "adaptiveIcon": {
         "backgroundColor": "#F7F4EE",
         "foregroundImage": "./assets/android-icon-foreground.png",

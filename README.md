@@ -1,8 +1,8 @@
-# Słówko
+# Okruchy
 
 Una app para aprender vocabulario sin sentarse a estudiar. Durante el día te llegan notificaciones en momentos al azar con una palabra. Abrís la app, contestás en unos segundos y listo. Por ahora enseña polaco e inglés a hispanohablantes.
 
-*Słówko* quiere decir "palabrita" en polaco.
+*Okruchy* quiere decir "migas" en polaco, como en *okruchy wiedzy*, "migas de conocimiento": de a poco, una palabra por vez. Se pronuncia "o-KRU-ji".
 
 ## Cómo funciona
 
@@ -14,7 +14,7 @@ Una app para aprender vocabulario sin sentarse a estudiar. Durante el día te ll
 - **Audio.** Después de contestar, la palabra se lee en voz alta con la voz del teléfono. En la pantalla Palabras, tocar una palabra también la lee.
 - **Categorías y niveles.** En Ajustes se eligen las categorías que entran en las preguntas. El nivel básico viene activado; el avanzado se suma cuando quieras.
 - **Tus palabras.** Desde la pantalla Palabras podés agregar palabras que te cruzaste. El significado se completa solo con una traducción automática que podés corregir. Van primero en la fila de las nuevas y entran siempre, sin importar las categorías.
-- **Mandar una palabra desde otra app (Android).** Seleccionás un texto en cualquier app, elegís "Słówko" en el menú (el mismo donde está "Copiar" o "Traducir") y se abre la app con la traducción y un botón para agregarla. También funciona con Compartir. Necesita la app instalada con el APK; en Expo Go no aparece.
+- **Mandar una palabra desde otra app (Android).** Seleccionás un texto en cualquier app, elegís "Okruchy" en el menú (el mismo donde está "Copiar" o "Traducir") y se abre la app con la traducción y un botón para agregarla. También funciona con Compartir. Necesita la app instalada con el APK; en Expo Go no aparece.
 
 | Idioma | Básico | Avanzado |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Todo se guarda en el teléfono. No hay cuentas ni servidor. Lo único que sale d
 
 ## Instalarla en Android
 
-Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `slowko.apk`. Se puede bajar directo desde el teléfono, o desde la computadora y pasarlo. Abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
+Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `okruchy.apk`. Se puede bajar directo desde el teléfono, o desde la computadora y pasarlo. Abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
 
 El APK está firmado con la clave de depuración: sirve para usarlo y probarlo, no para subirlo a Google Play.
 
@@ -48,9 +48,9 @@ Para ver cambios al instante mientras se programa:
 
 ### Limitaciones de Expo Go
 
-- No aparece "Słówko" en el menú de texto seleccionado ni en Compartir: eso necesita el APK.
+- No aparece "Okruchy" en el menú de texto seleccionado ni en Compartir: eso necesita el APK.
 - En Android, Expo Go (SDK 58) no deja crear canales de notificación propios. La app lo detecta y usa el canal genérico, así que las notificaciones llegan igual.
-- En Android, Expo Go 58 se cierra al tocar cualquier notificación, aunque sea de una app mínima ([expo/expo#53907](https://github.com/expo/expo/issues/53907)). Mientras se use Expo Go, no toques la notificación: abrí la app a mano. Al abrirse busca la última notificación de Słówko que quedó en la barra, la saca y va directo a esa pregunta.
+- En Android, Expo Go 58 se cierra al tocar cualquier notificación, aunque sea de una app mínima ([expo/expo#53907](https://github.com/expo/expo/issues/53907)). Mientras se use Expo Go, no toques la notificación: abrí la app a mano. Al abrirse busca la última notificación de Okruchy que quedó en la barra, la saca y va directo a esa pregunta.
 
 ## Verla en la computadora
 

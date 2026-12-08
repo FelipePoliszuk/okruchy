@@ -14,7 +14,7 @@ export const textIntentSupported = native !== null;
 
 /**
  * Llama a `onText` con el texto que se mandó a la app desde otra (seleccionar texto y
- * elegir Słówko, o Compartir), tanto si la abrió desde cero como si ya estaba abierta.
+ * elegir Okruchy, o Compartir), tanto si la abrió desde cero como si ya estaba abierta.
  * `enabled` permite esperar a que la app termine de cargar antes de recibirlo.
  */
 export function useIncomingText(onText: (text: string) => void, enabled = true) {
