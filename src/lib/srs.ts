@@ -28,6 +28,10 @@ export interface Progress {
   lastSeen: number;
   seen: number;
   correct: number;
+  /** Veces que se erró después de haberla acertado: la palabra se olvidó. */
+  lapses?: number;
+  /** Aciertos lentos: se sabía, pero costó. */
+  slow?: number;
 }
 
 export type ProgressMap = Record<string, Progress>;
@@ -54,10 +58,11 @@ export function review(
   const base: Progress = prev ?? { box: 0, dueAt: now, firstSeen: now, lastSeen: now, seen: 0, correct: 0 };
   let box: number;
   let wait: number;
+  const isSlow = correct && elapsedMs > slowMs;
   if (!correct) {
     box = 0;
     wait = RETRY_AFTER_ERROR;
-  } else if (elapsedMs > slowMs && base.box > 0) {
+  } else if (isSlow && base.box > 0) {
     box = base.box;
     wait = INTERVALS[box];
   } else {
@@ -71,6 +76,27 @@ export function review(
     lastSeen: now,
     seen: base.seen + 1,
     correct: base.correct + (correct ? 1 : 0),
+    lapses: (base.lapses ?? 0) + (!correct && base.box > 0 ? 1 : 0),
+    slow: (base.slow ?? 0) + (isSlow ? 1 : 0),
+  };
+}
+
+/**
+ * Números al azar que dependen solo de un texto. Sirve para que los horarios y las preguntas
+ * de las notificaciones no cambien cada vez que se reprograman, y no haya que volver a programarlas.
+ */
+export function seededRng(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -144,7 +170,7 @@ export function planItems(
   progress: ProgressMap,
   slots: number[],
   newPerDay: number,
-  rng: () => number = Math.random,
+  rng?: () => number,
 ): (QuizItem & { at: number })[] {
   const used = new Set<string>();
   const plannedNew = new Map<string, number>();
@@ -161,12 +187,13 @@ export function planItems(
     if (!id) break;
     used.add(id);
     if (!progress[id]) plannedNew.set(day, (plannedNew.get(day) ?? 0) + 1);
-    plan.push({ at, wordId: id, direction: pickDirection(progress[id], rng) });
+    // Sin rng, la dirección depende solo de la palabra y el horario: así el plan no cambia si nada cambió.
+    plan.push({ at, wordId: id, direction: pickDirection(progress[id], rng ?? seededRng(`${id}@${at}`)) });
   }
   return plan;
 }
 
-function shuffle<T>(items: T[], rng: () => number): T[] {
+export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));

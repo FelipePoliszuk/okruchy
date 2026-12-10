@@ -48,6 +48,8 @@ export interface Strings {
     today: (time: string) => string;
     tomorrow: (time: string) => string;
     weekday: (day: number, time: string) => string;
+    hardCount: (n: number) => string;
+    practiceHard: string;
   };
 
   quiz: {
@@ -66,6 +68,8 @@ export interface Strings {
     typoNote: (expected: string) => string;
     dontKnow: string;
     next: string;
+    session: (index: number, total: number) => string;
+    finish: string;
   };
 
   words: {
@@ -91,6 +95,22 @@ export interface Strings {
     hints: Record<LearnedFilter, string>;
     empty: Record<LearnedFilter, string>;
     tapToListen: string;
+    ratio: (correct: number, seen: number) => string;
+    practice: (n: number) => string;
+  };
+
+  summary: {
+    title: string;
+    answers: string;
+    right: string;
+    learned: string;
+    days: string;
+    hardest: (term: string, wrong: number) => string;
+    improved: (term: string) => string;
+    none: string;
+    notifTitle: string;
+    notifBody: (answered: number, percent: number, learned: number, hardest: string | null) => string;
+    notifEmpty: string;
   };
 
   settings: {
@@ -123,6 +143,8 @@ export interface Strings {
     resetHint: string;
     resetConfirm: string;
     resetButton: string;
+    weekly: string;
+    weeklyHint: (time: string) => string;
   };
 
   categories: Record<Category, string>;
@@ -196,6 +218,8 @@ const es: Strings = {
     today: (time) => `hoy a las ${time}`,
     tomorrow: (time) => `mañana a las ${time}`,
     weekday: (day, time) => `el ${ES_DAYS[day]} a las ${time}`,
+    hardCount: (n) => (n === 1 ? 'Hay 1 palabra que te está costando.' : `Hay ${n} palabras que te están costando.`),
+    practiceHard: 'Practicar las difíciles',
   },
   quiz: {
     close: 'Cerrar',
@@ -213,6 +237,8 @@ const es: Strings = {
     typoNote: (e) => `Se escribe «${e}»`,
     dontKnow: 'No sé',
     next: 'Otra palabra',
+    session: (i, n) => `Difíciles · ${i} de ${n}`,
+    finish: 'Terminar',
   },
   words: {
     title: 'Palabras',
@@ -231,20 +257,42 @@ const es: Strings = {
   },
   learned: {
     title: 'Tu progreso',
-    filters: { aprendidas: 'Aprendidas', aprendiendo: 'Aprendiendo', repasar: 'Repasar' },
+    filters: { aprendidas: 'Aprendidas', aprendiendo: 'Aprendiendo', repasar: 'Repasar', dificiles: 'Difíciles' },
     count: (n) => (n === 1 ? '1 palabra.' : `${n} palabras.`),
     hints: {
       aprendidas: 'Las que acertaste varias veces seguidas. Igual vuelven de vez en cuando, cada vez más espaciadas.',
       aprendiendo: 'Las que ya viste pero todavía no se afirmaron.',
       repasar: 'Las que ya toca repasar.',
+      dificiles:
+        'Las que más erraste o más te costaron últimamente. Cuando las acertás varias veces seguidas, salen de esta lista.',
     },
     empty: {
       aprendidas:
         'Todavía no hay palabras aprendidas. Una palabra cuenta como aprendida cuando la acertaste varias veces seguidas, con días de por medio.',
       aprendiendo: 'Todavía no empezaste ninguna palabra. Tocá Practicar ahora en el inicio o esperá la próxima notificación.',
       repasar: 'No hay nada para repasar ahora. Las palabras vuelven solas cuando les toca.',
+      dificiles: 'Ninguna palabra te está costando. Cuando falles alguna, aparece acá.',
     },
     tapToListen: 'Tocá una para escucharla.',
+    ratio: (c, s) => `${c} de ${s} bien`,
+    practice: (n) => `Practicar estas (${n})`,
+  },
+  summary: {
+    title: 'Últimos 7 días',
+    answers: 'respuestas',
+    right: 'bien',
+    learned: 'aprendidas',
+    days: 'días',
+    hardest: (term, wrong) => `La que más te costó: ${term} (${wrong} ${wrong === 1 ? 'error' : 'errores'})`,
+    improved: (term) => `La que más mejoraste: ${term}`,
+    none: 'Todavía no hay respuestas en los últimos 7 días.',
+    notifTitle: 'Tu semana en Okruchy',
+    notifBody: (answered, percent, learned, hardest) =>
+      `${answered} ${answered === 1 ? 'respuesta' : 'respuestas'}, ${percent}% bien` +
+      (learned > 0 ? ` y ${learned} ${learned === 1 ? 'palabra aprendida' : 'palabras aprendidas'}` : '') +
+      '.' +
+      (hardest ? ` La que más te costó: ${hardest}.` : ''),
+    notifEmpty: 'Esta semana no practicaste. ¿Una palabra ahora?',
   },
   settings: {
     title: 'Ajustes',
@@ -280,6 +328,8 @@ const es: Strings = {
     resetHint: 'Borra el progreso de todas las palabras. Tus palabras agregadas se mantienen.',
     resetConfirm: 'Tocá de nuevo para confirmar',
     resetButton: 'Borrar progreso',
+    weekly: 'Resumen semanal',
+    weeklyHint: (time) => `Los domingos a las ${time} te llega un resumen de la semana.`,
   },
   categories: {
     mias: 'Mis palabras',
@@ -361,6 +411,8 @@ const en: Strings = {
     today: (time) => `today at ${time}`,
     tomorrow: (time) => `tomorrow at ${time}`,
     weekday: (day, time) => `on ${EN_DAYS[day]} at ${time}`,
+    hardCount: (n) => (n === 1 ? '1 word is giving you trouble.' : `${n} words are giving you trouble.`),
+    practiceHard: 'Practice the hard ones',
   },
   quiz: {
     close: 'Close',
@@ -378,6 +430,8 @@ const en: Strings = {
     typoNote: (e) => `It's spelled «${e}»`,
     dontKnow: "I don't know",
     next: 'Next word',
+    session: (i, n) => `Hard words · ${i} of ${n}`,
+    finish: 'Finish',
   },
   words: {
     title: 'Words',
@@ -396,20 +450,41 @@ const en: Strings = {
   },
   learned: {
     title: 'Your progress',
-    filters: { aprendidas: 'Learned', aprendiendo: 'Learning', repasar: 'Review' },
+    filters: { aprendidas: 'Learned', aprendiendo: 'Learning', repasar: 'Review', dificiles: 'Hard' },
     count: (n) => (n === 1 ? '1 word.' : `${n} words.`),
     hints: {
       aprendidas: 'Words you got right several times in a row. They still come back now and then, less and less often.',
       aprendiendo: "Words you have seen that haven't stuck yet.",
       repasar: 'Words that are due for review.',
+      dificiles: 'The words you miss most or that have been hard lately. They leave this list once you get them right a few times in a row.',
     },
     empty: {
       aprendidas:
         'No learned words yet. A word counts as learned once you get it right several times in a row, a few days apart.',
       aprendiendo: "You haven't started any words yet. Tap Practice now on the home screen or wait for the next notification.",
       repasar: 'Nothing to review right now. Words come back on their own when they are due.',
+      dificiles: 'No words are giving you trouble right now. When you miss one, it shows up here.',
     },
     tapToListen: 'Tap one to hear it.',
+    ratio: (c, s) => `${c} of ${s} right`,
+    practice: (n) => `Practice these (${n})`,
+  },
+  summary: {
+    title: 'Last 7 days',
+    answers: 'answers',
+    right: 'right',
+    learned: 'learned',
+    days: 'days',
+    hardest: (term, wrong) => `Hardest: ${term} (${wrong} ${wrong === 1 ? 'mistake' : 'mistakes'})`,
+    improved: (term) => `Most improved: ${term}`,
+    none: 'No answers in the last 7 days yet.',
+    notifTitle: 'Your week in Okruchy',
+    notifBody: (answered, percent, learned, hardest) =>
+      `${answered} ${answered === 1 ? 'answer' : 'answers'}, ${percent}% right` +
+      (learned > 0 ? ` and ${learned} ${learned === 1 ? 'word' : 'words'} learned` : '') +
+      '.' +
+      (hardest ? ` The hardest one: ${hardest}.` : ''),
+    notifEmpty: "You didn't practice this week. How about one word now?",
   },
   settings: {
     title: 'Settings',
@@ -445,6 +520,8 @@ const en: Strings = {
     resetHint: 'Erases the progress of every word. The words you added stay.',
     resetConfirm: 'Tap again to confirm',
     resetButton: 'Erase progress',
+    weekly: 'Weekly summary',
+    weeklyHint: (time) => `On Sundays at ${time} you get a summary of your week.`,
   },
   categories: {
     mias: 'My words',
@@ -490,13 +567,15 @@ const PL_NAME: Record<Lang, string> = { es: 'hiszpański', en: 'angielski', pl: 
 const PL_DAYS = ['w niedzielę', 'w poniedziałek', 'we wtorek', 'w środę', 'w czwartek', 'w piątek', 'w sobotę'];
 
 /** Plural polaco: 1 słówko, 2 słówka, 5 słówek. */
-function plWords(n: number): string {
-  if (n === 1) return 'słówko';
+function plForm(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
   const lastTwo = n % 100;
   const last = n % 10;
-  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'słówka';
-  return 'słówek';
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return few;
+  return many;
 }
+
+const plWords = (n: number) => plForm(n, 'słówko', 'słówka', 'słówek');
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -540,6 +619,8 @@ const pl: Strings = {
     today: (time) => `dziś o ${time}`,
     tomorrow: (time) => `jutro o ${time}`,
     weekday: (day, time) => `${PL_DAYS[day]} o ${time}`,
+    hardCount: (n) => `${n} ${plForm(n, 'słówko sprawia', 'słówka sprawiają', 'słówek sprawia')} ci trudność.`,
+    practiceHard: 'Ćwicz trudne słówka',
   },
   quiz: {
     close: 'Zamknij',
@@ -557,6 +638,8 @@ const pl: Strings = {
     typoNote: (e) => `Pisze się «${e}»`,
     dontKnow: 'Nie wiem',
     next: 'Następne słówko',
+    session: (i, n) => `Trudne · ${i} z ${n}`,
+    finish: 'Zakończ',
   },
   words: {
     title: 'Słówka',
@@ -575,20 +658,42 @@ const pl: Strings = {
   },
   learned: {
     title: 'Twoje postępy',
-    filters: { aprendidas: 'Nauczone', aprendiendo: 'W trakcie', repasar: 'Powtórki' },
+    filters: { aprendidas: 'Nauczone', aprendiendo: 'W trakcie', repasar: 'Powtórki', dificiles: 'Trudne' },
     count: (n) => `${n} ${plWords(n)}.`,
     hints: {
       aprendidas: 'Słówka z kilkoma dobrymi odpowiedziami z rzędu. Wracają od czasu do czasu, coraz rzadziej.',
       aprendiendo: 'Słówka, które już się pojawiły, ale jeszcze się nie utrwaliły.',
       repasar: 'Słówka, które czas powtórzyć.',
+      dificiles:
+        'Słówka, w których najczęściej się mylisz albo które ostatnio sprawiają ci trudność. Znikają stąd, kiedy kilka razy z rzędu odpowiesz dobrze.',
     },
     empty: {
       aprendidas:
         'Nie ma jeszcze nauczonych słówek. Słówko liczy się jako nauczone po kilku dobrych odpowiedziach z rzędu, z kilkudniowymi przerwami.',
       aprendiendo: 'Nie ma jeszcze słówek w trakcie nauki. Dotknij „Ćwicz teraz” na ekranie głównym albo poczekaj na następne powiadomienie.',
       repasar: 'Nie ma teraz nic do powtórki. Słówka wracają same, kiedy przyjdzie ich czas.',
+      dificiles: 'Żadne słówko nie sprawia ci teraz trudności. Kiedy się pomylisz, pojawi się tutaj.',
     },
     tapToListen: 'Dotknij słówka, żeby je usłyszeć.',
+    ratio: (c, s) => `${c} z ${s} dobrze`,
+    practice: (n) => `Ćwicz te słówka (${n})`,
+  },
+  summary: {
+    title: 'Ostatnie 7 dni',
+    answers: 'odpowiedzi',
+    right: 'dobrze',
+    learned: 'nauczone',
+    days: 'dni',
+    hardest: (term, wrong) => `Najtrudniejsze: ${term} (${wrong} ${plForm(wrong, 'błąd', 'błędy', 'błędów')})`,
+    improved: (term) => `Największa poprawa: ${term}`,
+    none: 'W ostatnich 7 dniach nie było jeszcze odpowiedzi.',
+    notifTitle: 'Twój tydzień w Okruchy',
+    notifBody: (answered, percent, learned, hardest) =>
+      `${answered} ${plForm(answered, 'odpowiedź', 'odpowiedzi', 'odpowiedzi')}, ${percent}% dobrze` +
+      (learned > 0 ? ` i ${learned} ${plForm(learned, 'nauczone słówko', 'nauczone słówka', 'nauczonych słówek')}` : '') +
+      '.' +
+      (hardest ? ` Najtrudniejsze: ${hardest}.` : ''),
+    notifEmpty: 'W tym tygodniu nie było ćwiczeń. Może jedno słówko teraz?',
   },
   settings: {
     title: 'Ustawienia',
@@ -624,6 +729,8 @@ const pl: Strings = {
     resetHint: 'Usuwa postępy wszystkich słówek. Dodane przez ciebie słówka zostają.',
     resetConfirm: 'Dotknij jeszcze raz, żeby potwierdzić',
     resetButton: 'Usuń postępy',
+    weekly: 'Podsumowanie tygodnia',
+    weeklyHint: (time) => `W niedziele o ${time} przyjdzie podsumowanie tygodnia.`,
   },
   categories: {
     mias: 'Moje słówka',

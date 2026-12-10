@@ -16,6 +16,7 @@ export function QuizScreen({
   words,
   typed,
   fromNotification,
+  session,
   onAnswer,
   onNext,
   onClose,
@@ -26,6 +27,8 @@ export function QuizScreen({
   /** true: se contesta escribiendo; false: con cuatro opciones. */
   typed: boolean;
   fromNotification: boolean;
+  /** Si es parte de una tanda (por ejemplo, las difíciles): número de pregunta, desde 0, y total. */
+  session?: { index: number; total: number };
   onAnswer: (correct: boolean, elapsedMs: number, typed: boolean) => void;
   onNext: () => void;
   onClose: () => void;
@@ -81,7 +84,11 @@ export function QuizScreen({
         <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
           <Text style={styles.close}>{t.quiz.close}</Text>
         </Pressable>
-        {fromNotification ? <Text style={styles.badge}>{t.quiz.fromNotification}</Text> : null}
+        {session ? (
+          <Text style={styles.badge}>{t.quiz.session(session.index + 1, session.total)}</Text>
+        ) : fromNotification ? (
+          <Text style={styles.badge}>{t.quiz.fromNotification}</Text>
+        ) : null}
       </View>
 
       <View style={styles.prompt}>
@@ -155,7 +162,11 @@ export function QuizScreen({
           {!isTermToEs && word.pron ? <Text style={styles.pron}>{t.quiz.pronounced(word.pron)}</Text> : null}
           <View style={styles.actions}>
             <Button label={t.done} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
-            <Button label={t.quiz.next} onPress={onNext} style={{ flex: 1 }} />
+            <Button
+              label={session && session.index + 1 >= session.total ? t.quiz.finish : t.quiz.next}
+              onPress={onNext}
+              style={{ flex: 1 }}
+            />
           </View>
         </View>
       ) : (

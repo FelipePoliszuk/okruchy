@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { CATEGORIES, LANG_CODES, type Lang } from '../data/words';
 import { ENDONYM, useT } from '../i18n';
-import type { PermissionState } from '../lib/notifications';
+import { summaryHour, type PermissionState } from '../lib/notifications';
 import type { AnswerMode, Settings } from '../lib/storage';
 import { Button, Card, Header, Segmented, Stepper } from '../ui/components';
 import { colors, space } from '../ui/theme';
@@ -157,6 +157,16 @@ export function SettingsScreen({
             onChange={(endHour) => onChange({ endHour })}
           />
           <Text style={styles.hint}>{t.settings.scheduleHint}</Text>
+          <View style={[styles.switchRow, { paddingTop: space.md }]}>
+            <Text style={styles.category}>{t.settings.weekly}</Text>
+            <Switch
+              value={settings.weeklySummary}
+              onValueChange={(weeklySummary) => onChange({ weeklySummary })}
+              trackColor={{ true: colors.accent, false: colors.line }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+          <Text style={styles.hint}>{t.settings.weeklyHint(hour(summaryHour(settings)))}</Text>
         </Card>
 
         <Card>

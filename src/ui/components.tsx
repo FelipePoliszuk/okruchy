@@ -118,7 +118,9 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             style={[styles.segment, selected && styles.segmentOn]}
           >
-            <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{o.label}</Text>
+            <Text style={[styles.segmentText, selected && styles.segmentTextOn]} numberOfLines={1} adjustsFontSizeToFit>
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
     padding: 3,
     gap: 3,
   },
-  segment: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  segment: { flex: 1, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center' },
   segmentOn: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   segmentText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
   segmentTextOn: { color: colors.ink },

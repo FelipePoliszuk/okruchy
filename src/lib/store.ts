@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { builtinWordsFor, type Lang, type Word } from '../data/words';
 import { deviceLang } from '../i18n';
 import { loadData, saveData, type AppData, type Settings } from './storage';
 import { review } from './srs';
+import { appendLog } from './stats';
 
 /** Con respuestas escritas se da más tiempo antes de considerar que la palabra todavía cuesta. */
 const SLOW_TYPED_MS = 15000;
+/** Espera antes de guardar, para juntar varios cambios seguidos en una sola escritura. */
+const SAVE_DELAY_MS = 400;
 
 export function useStore() {
   const [data, setData] = useState<AppData | null>(null);
@@ -14,9 +18,32 @@ export function useStore() {
     loadData(deviceLang()).then(setData);
   }, []);
 
+  // Se guarda un momento después del último cambio, y enseguida si la app pasa a segundo plano,
+  // para no escribir en cada toque ni perder la última respuesta si el sistema cierra la app.
+  const latest = useRef(data);
+  latest.current = data;
+  const saved = useRef<AppData | null>(null);
+  const flush = useCallback(() => {
+    const current = latest.current;
+    if (!current || current === saved.current) return;
+    saved.current = current;
+    saveData(current).catch(() => {
+      saved.current = null;
+    });
+  }, []);
+
   useEffect(() => {
-    if (data) saveData(data).catch(() => {});
-  }, [data]);
+    if (!data) return;
+    const timer = setTimeout(flush, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [data, flush]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flush();
+    });
+    return () => sub.remove();
+  }, [flush]);
 
   const lang = data?.settings.lang ?? 'pl';
   const native = data?.settings.native ?? 'es';
@@ -50,8 +77,14 @@ export function useStore() {
   const answer = useCallback((wordId: string, correct: boolean, elapsedMs: number, typed: boolean) => {
     setData((d) => {
       if (!d) return d;
-      const next = review(d.progress[wordId], correct, elapsedMs, Date.now(), typed ? SLOW_TYPED_MS : undefined);
-      return { ...d, progress: { ...d.progress, [wordId]: next } };
+      const now = Date.now();
+      const prev = d.progress[wordId];
+      const next = review(prev, correct, elapsedMs, now, typed ? SLOW_TYPED_MS : undefined);
+      return {
+        ...d,
+        progress: { ...d.progress, [wordId]: next },
+        log: appendLog(d.log, { t: now, id: wordId, ok: correct, p: prev?.box ?? 0, b: next.box }),
+      };
     });
   }, []);
 
@@ -74,7 +107,7 @@ export function useStore() {
     setData((d) => {
       if (!d) return d;
       const { [id]: _removed, ...progress } = d.progress;
-      return { ...d, custom: d.custom.filter((w) => w.id !== id), progress };
+      return { ...d, custom: d.custom.filter((w) => w.id !== id), progress, log: d.log.filter((e) => e.id !== id) };
     });
   }, []);
 
@@ -83,7 +116,7 @@ export function useStore() {
   }, []);
 
   const resetProgress = useCallback(() => {
-    setData((d) => (d ? { ...d, progress: {} } : d));
+    setData((d) => (d ? { ...d, progress: {}, log: [] } : d));
   }, []);
 
   return { data, allWords, words, activeWords, answer, addWord, removeWord, updateSettings, resetProgress };

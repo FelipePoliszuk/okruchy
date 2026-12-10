@@ -5,6 +5,7 @@ import type { Strings } from '../i18n';
 import { makeSlots } from './schedule';
 import { planItems, promptOf, type Direction, type ProgressMap, type QuizItem } from './srs';
 import type { Settings } from './storage';
+import { nextSundayAt } from './stats';
 
 /** En la web no hay notificaciones locales: ahí la app sirve solo para ver la interfaz. */
 export const notificationsSupported = Platform.OS !== 'web';
@@ -81,28 +82,65 @@ function contentFor(word: Word, direction: Direction, t: Strings): Notifications
   };
 }
 
-/** Borra lo programado y vuelve a armar los próximos días con el progreso actual. */
+/** Hora del resumen de los domingos: al cierre del horario de notificaciones. */
+export function summaryHour(settings: Settings): number {
+  return Math.min(settings.endHour, 23);
+}
+
+/** Lo último que se programó. Si el plan nuevo es igual, no se toca nada. */
+let lastSignature: string | null = null;
+
+/**
+ * Arma las notificaciones de los próximos días con el progreso actual y, si está activado,
+ * el resumen del domingo. `summaryFor` recibe la hora de envío y devuelve el texto, o null.
+ *
+ * Los horarios y las preguntas salen iguales si nada cambió, así que en ese caso no se
+ * borra ni se vuelve a programar nada: se ahorran decenas de llamadas al sistema por respuesta.
+ */
 export async function reschedule(
   words: Word[],
   progress: ProgressMap,
   settings: Settings,
   t: Strings,
+  summaryFor?: (at: number) => { title: string; body: string } | null,
 ): Promise<number | null> {
   if (!notificationsSupported) return null;
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!settings.enabled || (await getPermission()) !== 'granted') return null;
+  if (!settings.enabled || (await getPermission()) !== 'granted') {
+    if (lastSignature !== 'off') {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      lastSignature = 'off';
+    }
+    return null;
+  }
 
-  await ensureChannel(t.notifications.channel);
   const byId = new Map(words.map((w) => [w.id, w]));
   const plan = planItems(words, progress, makeSlots(Date.now(), DAYS_AHEAD, settings), settings.newPerDay);
+  const requests: { at: number; content: Notifications.NotificationContentInput }[] = [];
   for (const item of plan) {
     const word = byId.get(item.wordId);
-    if (!word) continue;
-    await Notifications.scheduleNotificationAsync({
-      content: contentFor(word, item.direction, t),
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId },
-    });
+    if (word) requests.push({ at: item.at, content: contentFor(word, item.direction, t) });
   }
+  if (settings.weeklySummary && summaryFor) {
+    const at = nextSundayAt(Date.now(), summaryHour(settings));
+    const summary = summaryFor(at);
+    if (summary) requests.push({ at, content: { ...summary, data: { summary: true } } });
+  }
+
+  const signature = JSON.stringify([channelId, requests.map((r) => [r.at, r.content.title, r.content.body, r.content.data])]);
+  if (signature === lastSignature) return plan[0]?.at ?? null;
+
+  await ensureChannel(t.notifications.channel);
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  lastSignature = null;
+  await Promise.all(
+    requests.map((r) =>
+      Notifications.scheduleNotificationAsync({
+        content: r.content,
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId },
+      }),
+    ),
+  );
+  lastSignature = JSON.stringify([channelId, requests.map((r) => [r.at, r.content.title, r.content.body, r.content.data])]);
   return plan[0]?.at ?? null;
 }
 
@@ -120,11 +158,7 @@ export async function sendTest(word: Word, t: Strings, seconds = 5): Promise<voi
   });
 }
 
-function itemFrom(response: Notifications.NotificationResponse | null): (QuizItem & { key: string }) | null {
-  if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
-  const item = itemFromNotification(response.notification);
-  return item && { ...item, key: response.notification.request.identifier + response.notification.date };
-}
+
 
 function itemFromNotification(notification: Notifications.Notification): QuizItem | null {
   const data = notification.request.content.data as { wordId?: unknown; direction?: unknown } | null;
@@ -154,16 +188,21 @@ export async function takePendingItem(): Promise<QuizItem | null> {
 
 /**
  * Avisa cada vez que se toca una notificación, tanto si la app estaba abierta
- * como si la notificación fue lo que la abrió.
+ * como si la notificación fue lo que la abrió: la de una palabra o la del resumen semanal.
  */
-export function onNotificationTap(handler: (item: QuizItem) => void): () => void {
+export function onNotificationTap(handler: (item: QuizItem) => void, onSummary: () => void): () => void {
   if (!notificationsSupported) return () => {};
   const handled = new Set<string>();
   const handle = (response: Notifications.NotificationResponse | null) => {
-    const item = itemFrom(response);
-    if (!item || handled.has(item.key)) return;
-    handled.add(item.key);
-    handler({ wordId: item.wordId, direction: item.direction });
+    if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const key = response.notification.request.identifier + response.notification.date;
+    if (handled.has(key)) return;
+    const data = response.notification.request.content.data as { summary?: unknown } | null;
+    const item = itemFromNotification(response.notification);
+    if (!item && data?.summary !== true) return;
+    handled.add(key);
+    if (item) handler(item);
+    else onSummary();
     Notifications.clearLastNotificationResponseAsync().catch(() => {});
   };
   Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});

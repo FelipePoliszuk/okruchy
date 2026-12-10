@@ -1,12 +1,14 @@
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Word } from '../data/words';
 import { formatWhen, useT } from '../i18n';
 import type { PermissionState } from '../lib/notifications';
 import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
+import { hardWords } from '../lib/stats';
 import type { Settings } from '../lib/storage';
 import { Button, Card } from '../ui/components';
 import { VoiceNotice } from '../ui/VoiceNotice';
-import type { LearnedFilter } from './LearnedScreen';
+import { HARD_SESSION, type LearnedFilter } from './LearnedScreen';
 import { colors, space } from '../ui/theme';
 
 export function HomeScreen({
@@ -19,6 +21,7 @@ export function HomeScreen({
   onPractice,
   onWords,
   onProgress,
+  onPracticeHard,
   onSettings,
   onEnableNotifications,
 }: {
@@ -31,14 +34,26 @@ export function HomeScreen({
   onPractice: () => void;
   onWords: () => void;
   onProgress: (filter: LearnedFilter) => void;
+  onPracticeHard: (ids: string[]) => void;
   onSettings: () => void;
   onEnableNotifications: () => void;
 }) {
   const t = useT();
-  const now = Date.now();
-  const seen = words.filter((w) => progress[w.id]).length;
-  const learned = words.filter((w) => (progress[w.id]?.box ?? 0) >= LEARNED_BOX).length;
-  const due = words.filter((w) => progress[w.id] && progress[w.id].dueAt <= now).length;
+  // Se recalcula solo cuando cambian las palabras o el progreso, no en cada redibujo.
+  const { seen, learned, due, hard } = useMemo(() => {
+    const now = Date.now();
+    let seenCount = 0;
+    let learnedCount = 0;
+    let dueCount = 0;
+    for (const w of words) {
+      const p = progress[w.id];
+      if (!p) continue;
+      seenCount += 1;
+      if (p.box >= LEARNED_BOX) learnedCount += 1;
+      if (p.dueAt <= now) dueCount += 1;
+    }
+    return { seen: seenCount, learned: learnedCount, due: dueCount, hard: hardWords(words, progress) };
+  }, [words, progress]);
 
   let status: string;
   if (permission === 'unsupported') status = t.home.statusWeb;
@@ -73,6 +88,19 @@ export function HomeScreen({
       </Card>
 
       <VoiceNotice lang={settings.lang} />
+
+      {hard.length > 0 ? (
+        <Card style={{ gap: space.sm }}>
+          <Pressable accessibilityRole="button" onPress={() => onProgress('dificiles')}>
+            <Text style={styles.status}>{t.home.hardCount(hard.length)}</Text>
+          </Pressable>
+          <Button
+            label={t.home.practiceHard}
+            variant="secondary"
+            onPress={() => onPracticeHard(hard.slice(0, HARD_SESSION).map((d) => d.word.id))}
+          />
+        </Card>
+      ) : null}
 
       <Button label={t.home.practice} onPress={onPractice} />
       <View style={styles.row}>

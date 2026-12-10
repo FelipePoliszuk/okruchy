@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASIC_CATEGORIES, type Category, type CustomWord, type Lang } from '../data/words';
 import type { ScheduleSettings } from './schedule';
 import type { ProgressMap } from './srs';
+import type { LogEntry } from './stats';
 
 /** opciones: siempre cuatro opciones. escribir: siempre se escribe. mixto: se escribe cuando la palabra ya se conoce un poco. */
 export type AnswerMode = 'opciones' | 'escribir' | 'mixto';
@@ -20,12 +21,16 @@ export interface Settings extends ScheduleSettings {
   /** Categorías que entran en las preguntas. "Mis palabras" entra siempre. */
   categories: Category[];
   answerMode: AnswerMode;
+  /** Resumen de la semana por notificación, los domingos. */
+  weeklySummary: boolean;
 }
 
 export interface AppData {
   progress: ProgressMap;
   custom: CustomWord[];
   settings: Settings;
+  /** Las respuestas de los últimos días, para el resumen semanal. */
+  log: LogEntry[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -39,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   categories: BASIC_CATEGORIES,
   answerMode: 'mixto',
+  weeklySummary: true,
 };
 
 const KEY = 'okruchy:v1';
@@ -84,12 +90,13 @@ export async function loadData(initialNative: Lang = 'es'): Promise<AppData> {
         progress: parsed.progress ?? {},
         custom: (parsed.custom ?? []).map(migrateWord),
         settings,
+        log: Array.isArray(parsed.log) ? parsed.log : [],
       };
     }
   } catch {
     // Si el guardado está roto se arranca de cero en vez de trabar la app.
   }
-  return { progress: {}, custom: [], settings: { ...DEFAULT_SETTINGS, native: initialNative } };
+  return { progress: {}, custom: [], settings: { ...DEFAULT_SETTINGS, native: initialNative }, log: [] };
 }
 
 export async function saveData(data: AppData): Promise<void> {

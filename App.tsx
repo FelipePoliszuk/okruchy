@@ -12,11 +12,12 @@ import {
   takePendingItem,
   type PermissionState,
 } from './src/lib/notifications';
-import { nextItem, REVERSE_BOX, type QuizItem } from './src/lib/srs';
+import { nextItem, pickDirection, REVERSE_BOX, shuffle, type QuizItem } from './src/lib/srs';
+import { summarize } from './src/lib/stats';
 import type { AppData } from './src/lib/storage';
 import { useStore } from './src/lib/store';
 import { useIncomingText } from './modules/text-intent';
-import { I18nContext, STRINGS } from './src/i18n';
+import { I18nContext, STRINGS, type Strings } from './src/i18n';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LearnedScreen, type LearnedFilter } from './src/screens/LearnedScreen';
@@ -32,7 +33,26 @@ type Screen =
   | { name: 'progress'; filter: LearnedFilter }
   | { name: 'settings' }
   | { name: 'capture'; text: string; key: number }
-  | { name: 'quiz'; item: QuizItem; typed: boolean; fromNotification: boolean; key: number };
+  | {
+      name: 'quiz';
+      item: QuizItem;
+      typed: boolean;
+      fromNotification: boolean;
+      key: number;
+      /** Tanda de palabras elegidas, como las difíciles: los ids y en cuál va. */
+      session?: { ids: string[]; index: number };
+    };
+
+/** Texto del resumen del domingo, con las respuestas de los 7 días anteriores a `at`. */
+function summaryContent(data: AppData, words: { id: string; term: string }[], t: Strings, at: number) {
+  // Quien todavía no contestó nada no recibe un resumen vacío.
+  if (data.log.length === 0 && Object.keys(data.progress).length === 0) return null;
+  const summary = summarize(data.log, new Set(words.map((w) => w.id)), at);
+  if (summary.answered === 0) return { title: t.summary.notifTitle, body: t.summary.notifEmpty };
+  const hardest = summary.hardest ? words.find((w) => w.id === summary.hardest?.id)?.term ?? null : null;
+  const percent = Math.round((summary.correct / summary.answered) * 100);
+  return { title: t.summary.notifTitle, body: t.summary.notifBody(summary.answered, percent, summary.learned, hardest) };
+}
 
 /** Se decide al abrir la pregunta, para que no cambie de forma cuando la respuesta sube la caja. */
 function shouldType(data: AppData, wordId: string): boolean {
@@ -85,6 +105,25 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
     setScreen({ name: 'quiz', item, typed, fromNotification, key: quizKey.current });
   }, []);
 
+  /** Pregunta número `index` de una tanda elegida, como las palabras difíciles. */
+  const openSession = useCallback((ids: string[], index: number) => {
+    const d = dataRef.current;
+    const id = ids[index];
+    if (!d || !id) return;
+    recent.current = [id, ...recent.current].slice(0, 5);
+    quizKey.current += 1;
+    setScreen({
+      name: 'quiz',
+      item: { wordId: id, direction: pickDirection(d.progress[id], Math.random) },
+      typed: shouldType(d, id),
+      fromNotification: false,
+      key: quizKey.current,
+      session: { ids, index },
+    });
+  }, []);
+
+  const practiceHard = useCallback((ids: string[]) => openSession(shuffle(ids), 0), [openSession]);
+
   const practice = useCallback(() => {
     if (!data) return;
     const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, recent.current);
@@ -107,7 +146,14 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
   useIncomingText(openCapture, data !== null);
 
   // Tocar una notificación abre directamente la pregunta de esa palabra.
-  useEffect(() => onNotificationTap((item) => openQuiz(item, true)), [openQuiz]);
+  useEffect(
+    () =>
+      onNotificationTap(
+        (item) => openQuiz(item, true),
+        () => setScreen({ name: 'progress', filter: 'dificiles' }),
+      ),
+    [openQuiz],
+  );
 
   // Al volver a la app se revisa el permiso, por si se cambió desde los ajustes del teléfono.
   useEffect(() => {
@@ -147,12 +193,13 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
   useEffect(() => {
     if (!data) return;
     const timer = setTimeout(() => {
-      reschedule(activeWords, data.progress, data.settings, STRINGS[data.settings.native])
+      const t = STRINGS[data.settings.native];
+      reschedule(activeWords, data.progress, data.settings, t, (at) => summaryContent(data, words, t, at))
         .then(setNextAt)
         .catch(() => setNextAt(null));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [data, activeWords, permission, foregroundTick]);
+  }, [data, words, activeWords, permission, foregroundTick]);
 
   // Botón atrás de Android: vuelve al inicio en vez de cerrar la app.
   useEffect(() => {
@@ -192,6 +239,7 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
       onPractice={practice}
       onWords={() => setScreen({ name: 'words' })}
       onProgress={(filter) => setScreen({ name: 'progress', filter })}
+      onPracticeHard={practiceHard}
       onSettings={() => setScreen({ name: 'settings' })}
       onEnableNotifications={enableNotifications}
     />
@@ -211,8 +259,14 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
           words={allWords.filter((w) => w.lang === word.lang)}
           typed={screen.typed}
           fromNotification={screen.fromNotification}
+          session={screen.session && { index: screen.session.index, total: screen.session.ids.length }}
           onAnswer={(correct, ms, typed) => store.answer(word.id, correct, ms, typed)}
-          onNext={practice}
+          onNext={() => {
+            const s = screen.session;
+            if (!s) practice();
+            else if (s.index + 1 < s.ids.length) openSession(s.ids, s.index + 1);
+            else setScreen({ name: 'progress', filter: 'dificiles' });
+          }}
           onClose={goHome}
         />
       );
@@ -229,7 +283,16 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
         />
       );
     case 'progress':
-      return <LearnedScreen words={words} progress={data.progress} initialFilter={screen.filter} onBack={goHome} />;
+      return (
+        <LearnedScreen
+          words={words}
+          progress={data.progress}
+          log={data.log}
+          initialFilter={screen.filter}
+          onPracticeHard={practiceHard}
+          onBack={goHome}
+        />
+      );
     case 'words':
       return (
         <WordsScreen
