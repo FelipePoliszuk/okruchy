@@ -40,7 +40,7 @@ export function HomeScreen({
 }) {
   const t = useT();
   // Se recalcula solo cuando cambian las palabras o el progreso, no en cada redibujo.
-  const { seen, learned, due, hard } = useMemo(() => {
+  const { seen, learned, due, hard, learning } = useMemo(() => {
     const now = Date.now();
     let seenCount = 0;
     let learnedCount = 0;
@@ -52,7 +52,13 @@ export function HomeScreen({
       if (p.box >= LEARNED_BOX) learnedCount += 1;
       if (p.dueAt <= now) dueCount += 1;
     }
-    return { seen: seenCount, learned: learnedCount, due: dueCount, hard: hardWords(words, progress) };
+    return {
+      seen: seenCount,
+      learned: learnedCount,
+      due: dueCount,
+      hard: hardWords(words, progress),
+      learning: seenCount - learnedCount,
+    };
   }, [words, progress]);
 
   let status: string;
@@ -88,6 +94,8 @@ export function HomeScreen({
       </Card>
 
       <VoiceNotice lang={settings.lang} />
+
+      {learning >= settings.maxLearning ? <Text style={styles.full}>{t.home.full(learning)}</Text> : null}
 
       {hard.length > 0 ? (
         <Card style={{ gap: space.sm }}>
@@ -146,5 +154,6 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 13, color: colors.muted },
   status: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   row: { flexDirection: 'row', gap: space.sm },
+  full: { fontSize: 14, color: colors.muted, lineHeight: 20, textAlign: 'center' },
   footnote: { fontSize: 13, color: colors.muted, lineHeight: 19, textAlign: 'center', marginTop: space.sm },
 });

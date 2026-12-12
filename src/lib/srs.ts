@@ -4,6 +4,7 @@ import type { Word } from '../data/words';
  * Repaso espaciado con cajas (sistema Leitner).
  * Cada acierto sube la palabra una caja y la aleja en el tiempo.
  * Un error la vuelve a la caja 0 y la trae de nuevo en media hora.
+ * Así, la caja es la cantidad de aciertos seguidos que cuentan.
  */
 
 const MIN = 60 * 1000;
@@ -13,11 +14,16 @@ const DAY = 24 * HOUR;
 /** Cuánto esperar antes de volver a preguntar una palabra que está en cada caja. */
 export const INTERVALS = [0, 4 * HOUR, 1 * DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];
 export const MAX_BOX = INTERVALS.length - 1;
-/** Desde esta caja una palabra cuenta como aprendida. */
-export const LEARNED_BOX = 3;
+/** Una palabra cuenta como aprendida después de 5 aciertos seguidos. */
+export const LEARNED_BOX = 5;
+/**
+ * Un acierto que llega antes de que la palabra toque y a menos de esta distancia del anterior
+ * no la sube de caja: repetirla varias veces en un rato no es haberla aprendido.
+ */
+export const MIN_GAP_MS = 60 * MIN;
 /** Desde esta caja también se pregunta al revés (del idioma nativo al que se aprende). */
 export const REVERSE_BOX = 2;
-/** Un acierto más lento que esto no sube de caja: la palabra todavía cuesta. */
+/** Un acierto más lento que esto cuenta como acierto lento: la palabra todavía cuesta. */
 export const SLOW_MS = 8000;
 export const RETRY_AFTER_ERROR = 30 * MIN;
 
@@ -48,30 +54,43 @@ export interface QuizItem {
   direction: Direction;
 }
 
+export interface ReviewOptions {
+  /** Desde cuánto un acierto se considera lento. */
+  slowMs?: number;
+  /** Si la respuesta se escribió. */
+  typed?: boolean;
+  /**
+   * Si para llegar a aprendida hay que escribirla. Con opciones se puede adivinar,
+   * así que en ese caso las opciones suben la palabra solo hasta la caja anterior.
+   */
+  requireTyped?: boolean;
+}
+
 export function review(
   prev: Progress | undefined,
   correct: boolean,
   elapsedMs: number,
   now: number,
-  slowMs: number = SLOW_MS,
+  opts: ReviewOptions = {},
 ): Progress {
   const base: Progress = prev ?? { box: 0, dueAt: now, firstSeen: now, lastSeen: now, seen: 0, correct: 0 };
-  let box: number;
-  let wait: number;
-  const isSlow = correct && elapsedMs > slowMs;
+  const isSlow = correct && elapsedMs > (opts.slowMs ?? SLOW_MS);
+  let box = base.box;
+  let dueAt = base.dueAt;
   if (!correct) {
     box = 0;
-    wait = RETRY_AFTER_ERROR;
-  } else if (isSlow && base.box > 0) {
-    box = base.box;
-    wait = INTERVALS[box];
+    dueAt = now + RETRY_AFTER_ERROR;
   } else {
-    box = Math.min(base.box + 1, MAX_BOX);
-    wait = INTERVALS[box];
+    const tooSoon = prev !== undefined && base.dueAt > now && now - base.lastSeen < MIN_GAP_MS;
+    if (!tooSoon) {
+      box = Math.min(base.box + 1, MAX_BOX);
+      if (opts.requireTyped && !opts.typed) box = Math.min(box, Math.max(base.box, LEARNED_BOX - 1));
+      dueAt = now + INTERVALS[box];
+    }
   }
   return {
     box,
-    dueAt: now + wait,
+    dueAt,
     firstSeen: base.firstSeen,
     lastSeen: now,
     seen: base.seen + 1,
@@ -110,11 +129,16 @@ export function newSeenOn(progress: ProgressMap, day: string, words: Word[]): nu
   return words.filter((w) => progress[w.id] && dayKey(progress[w.id].firstSeen) === day).length;
 }
 
+/** Cuántas de estas palabras se están aprendiendo: ya se vieron pero todavía no se aprendieron. */
+export function learningCount(words: Word[], progress: ProgressMap): number {
+  return words.filter((w) => progress[w.id] && progress[w.id].box < LEARNED_BOX).length;
+}
+
 /**
  * Ordena las palabras para preguntar a la hora `at`:
- * primero las vencidas (la más vieja primero), después las nuevas
- * (hasta `newAllowed`, en el orden de la lista), y al final el resto
- * por fecha de vencimiento, por si se quiere seguir practicando.
+ * primero las vencidas, empezando por las que menos se saben (caja más baja);
+ * después las nuevas (hasta `newAllowed`, en el orden de la lista); y al final el resto,
+ * también con las que se están aprendiendo antes que las ya aprendidas.
  */
 export function buildQueue(words: Word[], progress: ProgressMap, at: number, newAllowed: number): string[] {
   const due: Word[] = [];
@@ -126,8 +150,15 @@ export function buildQueue(words: Word[], progress: ProgressMap, at: number, new
     else if (p.dueAt <= at) due.push(w);
     else later.push(w);
   }
-  due.sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt);
-  later.sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt);
+  const byNeed = (a: Word, b: Word) => {
+    const pa = progress[a.id];
+    const pb = progress[b.id];
+    const learnedA = pa.box >= LEARNED_BOX ? 1 : 0;
+    const learnedB = pb.box >= LEARNED_BOX ? 1 : 0;
+    return learnedA - learnedB || pa.box - pb.box || pa.dueAt - pb.dueAt;
+  };
+  due.sort(byNeed);
+  later.sort(byNeed);
   return [
     ...due.map((w) => w.id),
     ...fresh.slice(0, Math.max(0, newAllowed)).map((w) => w.id),
@@ -140,6 +171,14 @@ export function pickDirection(p: Progress | undefined, rng: () => number): Direc
   return 'term-es';
 }
 
+/**
+ * Cuántas palabras nuevas pueden entrar: las que quedan del día y las que entran en el
+ * tope de palabras en aprendizaje. Las nuevas entran solo cuando hay lugar.
+ */
+function newRoom(words: Word[], progress: ProgressMap, day: string, newPerDay: number, maxLearning: number): number {
+  return Math.min(newPerDay - newSeenOn(progress, day, words), maxLearning - learningCount(words, progress));
+}
+
 /** La siguiente pregunta para practicar dentro de la app. */
 export function nextItem(
   words: Word[],
@@ -148,22 +187,23 @@ export function nextItem(
   newPerDay: number,
   exclude: string[],
   rng: () => number = Math.random,
+  maxLearning = Infinity,
 ): QuizItem | null {
-  const newAllowed = newPerDay - newSeenOn(progress, dayKey(now), words);
-  const queue = buildQueue(
-    words.filter((w) => !exclude.includes(w.id)),
-    progress,
-    now,
-    newAllowed,
-  );
-  const id = queue[0] ?? words.find((w) => !exclude.includes(w.id))?.id ?? words[0]?.id;
+  const newAllowed = newRoom(words, progress, dayKey(now), newPerDay, maxLearning);
+  // Si todo lo que se puede preguntar se acaba de preguntar, se repite una reciente
+  // (menos la última) antes que meter una nueva por encima del límite.
+  const id =
+    buildQueue(words.filter((w) => !exclude.includes(w.id)), progress, now, newAllowed)[0] ??
+    buildQueue(words.filter((w) => w.id !== exclude[0]), progress, now, newAllowed)[0] ??
+    buildQueue(words, progress, now, newAllowed)[0];
   if (!id) return null;
   return { wordId: id, direction: pickDirection(progress[id], rng) };
 }
 
 /**
- * Asigna una palabra distinta a cada horario de notificación.
- * Simula qué estará vencido en cada horario y respeta el límite de palabras nuevas por día.
+ * Asigna una palabra a cada horario de notificación, sin repetir dentro del mismo día.
+ * Simula qué estará vencido en cada horario y respeta el límite de palabras nuevas por día
+ * y el tope de palabras en aprendizaje. Una palabra que se está aprendiendo puede volver al día siguiente.
  */
 export function planItems(
   words: Word[],
@@ -171,26 +211,44 @@ export function planItems(
   slots: number[],
   newPerDay: number,
   rng?: () => number,
+  maxLearning = Infinity,
 ): (QuizItem & { at: number })[] {
-  const used = new Set<string>();
+  const usedByDay = new Map<string, Set<string>>();
   const plannedNew = new Map<string, number>();
+  let plannedNewTotal = 0;
+  const learning = learningCount(words, progress);
   const plan: (QuizItem & { at: number })[] = [];
   for (const at of slots) {
     const day = dayKey(at);
-    const newAllowed = newPerDay - newSeenOn(progress, day, words) - (plannedNew.get(day) ?? 0);
+    let used = usedByDay.get(day);
+    if (!used) {
+      used = new Set<string>();
+      usedByDay.set(day, used);
+    }
+    const newAllowed = Math.min(
+      newPerDay - newSeenOn(progress, day, words) - (plannedNew.get(day) ?? 0),
+      maxLearning - learning - plannedNewTotal,
+    );
     const id = buildQueue(
       words.filter((w) => !used.has(w.id)),
       progress,
       at,
       newAllowed,
     )[0];
-    if (!id) break;
+    if (!id) continue;
     used.add(id);
-    if (!progress[id]) plannedNew.set(day, (plannedNew.get(day) ?? 0) + 1);
+    if (!progress[id] && !isPlanned(plan, id)) {
+      plannedNew.set(day, (plannedNew.get(day) ?? 0) + 1);
+      plannedNewTotal += 1;
+    }
     // Sin rng, la dirección depende solo de la palabra y el horario: así el plan no cambia si nada cambió.
     plan.push({ at, wordId: id, direction: pickDirection(progress[id], rng ?? seededRng(`${id}@${at}`)) });
   }
   return plan;
+}
+
+function isPlanned(plan: QuizItem[], id: string): boolean {
+  return plan.some((p) => p.wordId === id);
 }
 
 export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {

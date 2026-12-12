@@ -50,6 +50,7 @@ export interface Strings {
     weekday: (day: number, time: string) => string;
     hardCount: (n: number) => string;
     practiceHard: string;
+    full: (n: number) => string;
   };
 
   quiz: {
@@ -135,6 +136,8 @@ export interface Strings {
     scheduleHint: string;
     newPerDay: string;
     newPerDayHint: string;
+    maxLearning: string;
+    maxLearningHint: string;
     test: string;
     testPhoneOnly: string;
     testSent: string;
@@ -214,12 +217,14 @@ const es: Strings = {
     footnote: (active, total) =>
       `Tocá los números de arriba para ver las palabras con su significado. ${
         active === total ? `${total} palabras en práctica.` : `${active} de ${total} palabras en práctica.`
-      } Las que acertás vuelven cada vez más espaciadas; las que fallás, en media hora.`,
+      } Las que acertás vuelven cada vez más espaciadas; las que fallás, enseguida.`,
     today: (time) => `hoy a las ${time}`,
     tomorrow: (time) => `mañana a las ${time}`,
     weekday: (day, time) => `el ${ES_DAYS[day]} a las ${time}`,
     hardCount: (n) => (n === 1 ? 'Hay 1 palabra que te está costando.' : `Hay ${n} palabras que te están costando.`),
     practiceHard: 'Practicar las difíciles',
+    full: (n) =>
+      `Estás aprendiendo ${n} ${n === 1 ? 'palabra' : 'palabras'}. Las nuevas entran cuando aciertes alguna 5 veces seguidas.`,
   },
   quiz: {
     close: 'Cerrar',
@@ -260,15 +265,15 @@ const es: Strings = {
     filters: { aprendidas: 'Aprendidas', aprendiendo: 'Aprendiendo', repasar: 'Repasar', dificiles: 'Difíciles' },
     count: (n) => (n === 1 ? '1 palabra.' : `${n} palabras.`),
     hints: {
-      aprendidas: 'Las que acertaste varias veces seguidas. Igual vuelven de vez en cuando, cada vez más espaciadas.',
-      aprendiendo: 'Las que ya viste pero todavía no se afirmaron.',
+      aprendidas: 'Las que acertaste 5 veces seguidas. Igual vuelven de vez en cuando, cada vez más espaciadas.',
+      aprendiendo: 'Las que ya viste pero todavía no acertaste 5 veces seguidas.',
       repasar: 'Las que ya toca repasar.',
       dificiles:
         'Las que más erraste o más te costaron últimamente. Cuando las acertás varias veces seguidas, salen de esta lista.',
     },
     empty: {
       aprendidas:
-        'Todavía no hay palabras aprendidas. Una palabra cuenta como aprendida cuando la acertaste varias veces seguidas, con días de por medio.',
+        'Todavía no hay palabras aprendidas. Una palabra cuenta como aprendida cuando la acertás 5 veces seguidas, con al menos una hora entre una y otra.',
       aprendiendo: 'Todavía no empezaste ninguna palabra. Tocá Practicar ahora en el inicio o esperá la próxima notificación.',
       repasar: 'No hay nada para repasar ahora. Las palabras vuelven solas cuando les toca.',
       dificiles: 'Ninguna palabra te está costando. Cuando falles alguna, aparece acá.',
@@ -319,7 +324,10 @@ const es: Strings = {
     to: 'Hasta',
     scheduleHint: 'Llegan en momentos al azar dentro de ese horario, repartidas a lo largo del día.',
     newPerDay: 'Nuevas por día',
-    newPerDayHint: 'El resto de las preguntas son repasos de palabras que ya viste.',
+    newPerDayHint: 'Como máximo. Con 0 no entran palabras nuevas y solo repasás las que ya tenés.',
+    maxLearning: 'Aprendiendo a la vez',
+    maxLearningHint:
+      'Una palabra nueva entra solo cuando hay lugar: cuando acertás alguna 5 veces seguidas, con al menos una hora entre una y otra. Si contestás con opciones o en modo mixto, la última tiene que ser escribiendo.',
     test: 'Probar',
     testPhoneOnly: 'Las notificaciones solo funcionan en el teléfono.',
     testSent: 'Llega en 5 segundos',
@@ -407,12 +415,14 @@ const en: Strings = {
     footnote: (active, total) =>
       `Tap the numbers above to see the words with their meaning. ${
         active === total ? `${total} words in practice.` : `${active} of ${total} words in practice.`
-      } Words you get right come back less and less often; words you miss come back in half an hour.`,
+      } Words you get right come back less and less often; words you miss come back soon.`,
     today: (time) => `today at ${time}`,
     tomorrow: (time) => `tomorrow at ${time}`,
     weekday: (day, time) => `on ${EN_DAYS[day]} at ${time}`,
     hardCount: (n) => (n === 1 ? '1 word is giving you trouble.' : `${n} words are giving you trouble.`),
     practiceHard: 'Practice the hard ones',
+    full: (n) =>
+      `You are learning ${n} ${n === 1 ? 'word' : 'words'}. New ones come in once you get one right 5 times in a row.`,
   },
   quiz: {
     close: 'Close',
@@ -453,14 +463,14 @@ const en: Strings = {
     filters: { aprendidas: 'Learned', aprendiendo: 'Learning', repasar: 'Review', dificiles: 'Hard' },
     count: (n) => (n === 1 ? '1 word.' : `${n} words.`),
     hints: {
-      aprendidas: 'Words you got right several times in a row. They still come back now and then, less and less often.',
-      aprendiendo: "Words you have seen that haven't stuck yet.",
+      aprendidas: 'Words you got right 5 times in a row. They still come back now and then, less and less often.',
+      aprendiendo: "Words you have seen but haven't gotten right 5 times in a row yet.",
       repasar: 'Words that are due for review.',
       dificiles: 'The words you miss most or that have been hard lately. They leave this list once you get them right a few times in a row.',
     },
     empty: {
       aprendidas:
-        'No learned words yet. A word counts as learned once you get it right several times in a row, a few days apart.',
+        'No learned words yet. A word counts as learned once you get it right 5 times in a row, at least an hour apart.',
       aprendiendo: "You haven't started any words yet. Tap Practice now on the home screen or wait for the next notification.",
       repasar: 'Nothing to review right now. Words come back on their own when they are due.',
       dificiles: 'No words are giving you trouble right now. When you miss one, it shows up here.',
@@ -511,7 +521,10 @@ const en: Strings = {
     to: 'Until',
     scheduleHint: 'They arrive at random times within those hours, spread across the day.',
     newPerDay: 'New per day',
-    newPerDayHint: 'The rest of the questions review words you have already seen.',
+    newPerDayHint: 'At most. With 0, no new words come in and you only review the ones you have.',
+    maxLearning: 'Learning at once',
+    maxLearningHint:
+      'A new word only comes in when there is room: when you get one right 5 times in a row, at least an hour apart. If you answer with choices or in mixed mode, the last time has to be typed.',
     test: 'Try it',
     testPhoneOnly: 'Notifications only work on the phone.',
     testSent: 'Arriving in 5 seconds',
@@ -615,12 +628,14 @@ const pl: Strings = {
     footnote: (active, total) =>
       `Dotknij liczb u góry, żeby zobaczyć słówka z tłumaczeniem. ${
         active === total ? `${total} ${plWords(total)} w ćwiczeniach.` : `${active} z ${total} słówek w ćwiczeniach.`
-      } Te, które znasz, wracają coraz rzadziej; te, w których się mylisz, po pół godzinie.`,
+      } Te, które znasz, wracają coraz rzadziej; te, w których się mylisz, wracają szybko.`,
     today: (time) => `dziś o ${time}`,
     tomorrow: (time) => `jutro o ${time}`,
     weekday: (day, time) => `${PL_DAYS[day]} o ${time}`,
     hardCount: (n) => `${n} ${plForm(n, 'słówko sprawia', 'słówka sprawiają', 'słówek sprawia')} ci trudność.`,
     practiceHard: 'Ćwicz trudne słówka',
+    full: (n) =>
+      `W trakcie nauki: ${n} ${plWords(n)}. Nowe dojdą, kiedy na któreś odpowiesz dobrze 5 razy z rzędu.`,
   },
   quiz: {
     close: 'Zamknij',
@@ -661,15 +676,15 @@ const pl: Strings = {
     filters: { aprendidas: 'Nauczone', aprendiendo: 'W trakcie', repasar: 'Powtórki', dificiles: 'Trudne' },
     count: (n) => `${n} ${plWords(n)}.`,
     hints: {
-      aprendidas: 'Słówka z kilkoma dobrymi odpowiedziami z rzędu. Wracają od czasu do czasu, coraz rzadziej.',
-      aprendiendo: 'Słówka, które już się pojawiły, ale jeszcze się nie utrwaliły.',
+      aprendidas: 'Słówka z 5 dobrymi odpowiedziami z rzędu. Wracają od czasu do czasu, coraz rzadziej.',
+      aprendiendo: 'Słówka, które już się pojawiły, ale nie mają jeszcze 5 dobrych odpowiedzi z rzędu.',
       repasar: 'Słówka, które czas powtórzyć.',
       dificiles:
         'Słówka, w których najczęściej się mylisz albo które ostatnio sprawiają ci trudność. Znikają stąd, kiedy kilka razy z rzędu odpowiesz dobrze.',
     },
     empty: {
       aprendidas:
-        'Nie ma jeszcze nauczonych słówek. Słówko liczy się jako nauczone po kilku dobrych odpowiedziach z rzędu, z kilkudniowymi przerwami.',
+        'Nie ma jeszcze nauczonych słówek. Słówko liczy się jako nauczone po 5 dobrych odpowiedziach z rzędu, co najmniej godzinę po sobie.',
       aprendiendo: 'Nie ma jeszcze słówek w trakcie nauki. Dotknij „Ćwicz teraz” na ekranie głównym albo poczekaj na następne powiadomienie.',
       repasar: 'Nie ma teraz nic do powtórki. Słówka wracają same, kiedy przyjdzie ich czas.',
       dificiles: 'Żadne słówko nie sprawia ci teraz trudności. Kiedy się pomylisz, pojawi się tutaj.',
@@ -720,7 +735,10 @@ const pl: Strings = {
     to: 'Do',
     scheduleHint: 'Przychodzą o losowych porach w tych godzinach, rozłożone na cały dzień.',
     newPerDay: 'Nowe dziennie',
-    newPerDayHint: 'Pozostałe pytania to powtórki już widzianych słówek.',
+    newPerDayHint: 'Najwyżej tyle. Przy 0 nie dochodzą nowe słówka, tylko powtarzasz te, które już masz.',
+    maxLearning: 'W nauce naraz',
+    maxLearningHint:
+      'Nowe słówko dochodzi tylko wtedy, gdy jest miejsce: kiedy na któreś odpowiesz dobrze 5 razy z rzędu, co najmniej godzinę po sobie. Przy wyborze odpowiedzi albo w trybie mieszanym ostatni raz trzeba je wpisać.',
     test: 'Wypróbuj',
     testPhoneOnly: 'Powiadomienia działają tylko na telefonie.',
     testSent: 'Przyjdzie za 5 sekund',

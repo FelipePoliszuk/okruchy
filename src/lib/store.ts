@@ -79,7 +79,11 @@ export function useStore() {
       if (!d) return d;
       const now = Date.now();
       const prev = d.progress[wordId];
-      const next = review(prev, correct, elapsedMs, now, typed ? SLOW_TYPED_MS : undefined);
+      const next = review(prev, correct, elapsedMs, now, {
+        slowMs: typed ? SLOW_TYPED_MS : undefined,
+        typed,
+        requireTyped: d.settings.answerMode !== 'opciones',
+      });
       return {
         ...d,
         progress: { ...d.progress, [wordId]: next },

@@ -173,11 +173,19 @@ export function SettingsScreen({
           <Stepper
             label={t.settings.newPerDay}
             value={settings.newPerDay}
-            min={1}
+            min={0}
             max={20}
             onChange={(newPerDay) => onChange({ newPerDay })}
           />
           <Text style={styles.hint}>{t.settings.newPerDayHint}</Text>
+          <Stepper
+            label={t.settings.maxLearning}
+            value={settings.maxLearning}
+            min={1}
+            max={30}
+            onChange={(maxLearning) => onChange({ maxLearning })}
+          />
+          <Text style={styles.hint}>{t.settings.maxLearningHint}</Text>
         </Card>
 
         <Card style={{ gap: space.sm }}>

@@ -10,8 +10,10 @@ export type AnswerMode = 'opciones' | 'escribir' | 'mixto';
 export interface Settings extends ScheduleSettings {
   /** Notificaciones activadas. */
   enabled: boolean;
-  /** Palabras nuevas que se presentan por día como máximo. */
+  /** Palabras nuevas que se presentan por día como máximo. Con 0 no entran nuevas. */
   newPerDay: number;
+  /** Tope de palabras en aprendizaje a la vez: las nuevas entran solo cuando hay lugar. */
+  maxLearning: number;
   /** Idioma que se está aprendiendo. */
   lang: Lang;
   /** Idioma nativo: el de la interfaz y los significados. */
@@ -38,7 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   perDay: 6,
   startHour: 9,
   endHour: 21,
-  newPerDay: 5,
+  newPerDay: 3,
+  maxLearning: 5,
   lang: 'pl',
   native: 'es',
   onboarded: false,

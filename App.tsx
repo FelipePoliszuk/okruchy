@@ -94,6 +94,8 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
   /** Palabras ya preguntadas en esta tanda, para no repetir la misma enseguida. */
   const recent = useRef<string[]>([]);
   const quizKey = useRef(0);
+  /** Palabras erradas en esta tanda y cuántas preguntas faltan para que vuelvan. */
+  const retry = useRef<{ id: string; wait: number }[]>([]);
   const askedPermission = useRef(false);
 
   const goHome = useCallback(() => setScreen({ name: 'home' }), []);
@@ -126,7 +128,23 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
 
   const practice = useCallback(() => {
     if (!data) return;
-    const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, recent.current);
+    // Una palabra que se acaba de errar vuelve a las pocas preguntas, en la misma tanda.
+    retry.current = retry.current.map((r) => ({ ...r, wait: r.wait - 1 }));
+    const ready = retry.current.find((r) => r.wait <= 0);
+    if (ready) {
+      retry.current = retry.current.filter((r) => r !== ready);
+      openQuiz({ wordId: ready.id, direction: pickDirection(data.progress[ready.id], Math.random) }, false);
+      return;
+    }
+    const item = nextItem(
+      activeWords,
+      data.progress,
+      Date.now(),
+      data.settings.newPerDay,
+      recent.current,
+      Math.random,
+      data.settings.maxLearning,
+    );
     if (item) openQuiz(item, false);
   }, [data, activeWords, openQuiz]);
 
@@ -260,7 +278,21 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
           typed={screen.typed}
           fromNotification={screen.fromNotification}
           session={screen.session && { index: screen.session.index, total: screen.session.ids.length }}
-          onAnswer={(correct, ms, typed) => store.answer(word.id, correct, ms, typed)}
+          onAnswer={(correct, ms, typed) => {
+            store.answer(word.id, correct, ms, typed);
+            retry.current = retry.current.filter((r) => r.id !== word.id);
+            if (correct) return;
+            if (screen.session) {
+              // En una tanda elegida, la palabra errada vuelve al final, una vez.
+              setScreen((s) =>
+                s.name === 'quiz' && s.session && !s.session.ids.slice(s.session.index + 1).includes(word.id)
+                  ? { ...s, session: { ...s.session, ids: [...s.session.ids, word.id] } }
+                  : s,
+              );
+            } else {
+              retry.current.push({ id: word.id, wait: 3 });
+            }
+          }}
           onNext={() => {
             const s = screen.session;
             if (!s) practice();
@@ -313,7 +345,15 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
           permission={permission}
           onChange={store.updateSettings}
           onTest={() => {
-            const item = nextItem(activeWords, data.progress, Date.now(), data.settings.newPerDay, []);
+            const item = nextItem(
+              activeWords,
+              data.progress,
+              Date.now(),
+              data.settings.newPerDay,
+              [],
+              Math.random,
+              data.settings.maxLearning,
+            );
             const word = words.find((w) => w.id === item?.wordId) ?? activeWords[0] ?? words[0];
             sendTest(word, STRINGS[data.settings.native]).catch(() => {});
           }}

@@ -114,7 +114,14 @@ export async function reschedule(
   }
 
   const byId = new Map(words.map((w) => [w.id, w]));
-  const plan = planItems(words, progress, makeSlots(Date.now(), DAYS_AHEAD, settings), settings.newPerDay);
+  const plan = planItems(
+    words,
+    progress,
+    makeSlots(Date.now(), DAYS_AHEAD, settings),
+    settings.newPerDay,
+    undefined,
+    settings.maxLearning,
+  );
   const requests: { at: number; content: Notifications.NotificationContentInput }[] = [];
   for (const item of plan) {
     const word = byId.get(item.wordId);

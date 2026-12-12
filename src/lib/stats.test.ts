@@ -20,7 +20,7 @@ const entry = (id: string, daysAgo: number, ok: boolean, p = 0, b = ok ? p + 1 :
 describe('review', () => {
   it('cuenta los olvidos y los aciertos lentos', () => {
     let p = review(undefined, true, 1000, NOW);
-    p = review(p, true, 20000, NOW);
+    p = review(p, true, 20000, p.dueAt);
     expect(p.slow).toBe(1);
     p = review(p, false, 1000, NOW);
     expect(p.lapses).toBe(1);

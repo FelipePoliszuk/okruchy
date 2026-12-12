@@ -5,6 +5,8 @@ import {
   INTERVALS,
   RETRY_AFTER_ERROR,
   SLOW_MS,
+  LEARNED_BOX,
+  learningCount,
   buildOptions,
   buildQueue,
   nextItem,
@@ -44,9 +46,33 @@ describe('review', () => {
     expect(p.dueAt).toBe(NOW + RETRY_AFTER_ERROR);
   });
 
-  it('no sube de caja si el acierto fue lento', () => {
+  it('un acierto lento cuenta como acierto, pero queda anotado', () => {
     const p = review({ box: 2, dueAt: NOW, firstSeen: 0, lastSeen: 0, seen: 2, correct: 2 }, true, SLOW_MS + 1, NOW);
-    expect(p.box).toBe(2);
+    expect(p.box).toBe(3);
+    expect(p.slow).toBe(1);
+  });
+
+  it('repetirla enseguida, antes de que toque, no la sube de caja', () => {
+    const p = review(undefined, true, 1000, NOW);
+    const again = review(p, true, 1000, NOW + 10 * 60 * 1000);
+    expect(again.box).toBe(1);
+    expect(again.dueAt).toBe(p.dueAt);
+    expect(again.correct).toBe(2);
+    // Después de un error vuelve a tocar en media hora, y ese acierto sí cuenta.
+    const wrong = review(p, false, 1000, NOW);
+    expect(review(wrong, true, 1000, NOW + RETRY_AFTER_ERROR).box).toBe(1);
+  });
+
+  it('se aprende con 5 aciertos seguidos y, si hay que escribir, el último escrito', () => {
+    let p = review(undefined, true, 1000, NOW);
+    let t = NOW;
+    for (let i = 0; i < 4; i++) {
+      t = p.dueAt;
+      p = review(p, true, 1000, t, { requireTyped: true, typed: false });
+    }
+    expect(p.box).toBe(LEARNED_BOX - 1);
+    p = review(p, true, 1000, p.dueAt, { requireTyped: true, typed: true });
+    expect(p.box).toBe(LEARNED_BOX);
   });
 });
 
@@ -92,6 +118,48 @@ describe('planItems', () => {
     const plan = planItems(words, progress, [NOW + HOUR, NOW + 3 * HOUR], 0, fixedRng);
     // A la primera hora todavía no venció y no hay nuevas permitidas, así que adelanta el repaso.
     expect(plan.map((p) => p.wordId)).toEqual(['a']);
+  });
+});
+
+describe('ritmo de palabras nuevas', () => {
+  const learningWord = (id: string) => ({ box: 1, dueAt: NOW + HOUR, firstSeen: 0, lastSeen: 0, seen: 1, correct: 1 });
+
+  it('no suma nuevas si ya hay tantas en aprendizaje como el tope', () => {
+    const progress: ProgressMap = { a: learningWord('a'), b: learningWord('b') };
+    expect(learningCount(words, progress)).toBe(2);
+    // Tope de 2: no entra ninguna nueva, sigue con las que se están aprendiendo.
+    expect(nextItem(words, progress, NOW, 5, [], fixedRng, 2)?.wordId).toBe('a');
+    // Tope de 3: entra una.
+    expect(nextItem(words, progress, NOW, 5, [], fixedRng, 3)?.wordId).toBe('c');
+  });
+
+  it('con el tope lleno repite una reciente antes que sumar una nueva', () => {
+    const progress: ProgressMap = { a: learningWord('a'), b: learningWord('b') };
+    expect(nextItem(words, progress, NOW, 5, ['a', 'b'], fixedRng, 2)?.wordId).toBe('b');
+  });
+
+  it('con 0 nuevas por día no entra ninguna', () => {
+    const progress: ProgressMap = { a: learningWord('a') };
+    expect(nextItem(words, progress, NOW, 0, [], fixedRng)?.wordId).toBe('a');
+  });
+
+  it('entre las vencidas pregunta primero las que menos se saben', () => {
+    const progress: ProgressMap = {
+      a: { box: 4, dueAt: NOW - 3 * HOUR, firstSeen: 0, lastSeen: 0, seen: 4, correct: 4 },
+      b: { box: 0, dueAt: NOW - HOUR, firstSeen: 0, lastSeen: 0, seen: 2, correct: 0 },
+    };
+    expect(buildQueue(words, progress, NOW, 0)).toEqual(['b', 'a']);
+  });
+
+  it('las notificaciones respetan el tope y repiten las que se aprenden en días distintos', () => {
+    const progress: ProgressMap = { a: learningWord('a') };
+    const day = 24 * HOUR;
+    const slots = [NOW + HOUR, NOW + 2 * HOUR, NOW + day, NOW + day + HOUR];
+    const plan = planItems(words, progress, slots, 5, fixedRng, 2);
+    const ids = plan.map((p) => p.wordId);
+    // Entra una sola nueva (tope 2 con una ya en aprendizaje) y "a" vuelve al día siguiente.
+    expect(new Set(ids.filter((id) => id !== 'a')).size).toBe(1);
+    expect(ids.filter((id) => id === 'a').length).toBe(2);
   });
 });
 
