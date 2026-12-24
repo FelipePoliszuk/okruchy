@@ -1,7 +1,9 @@
 name: APK de Android
 
 # Arma un APK instalable con la app completa (incluido el menú "Okruchy" al seleccionar texto,
-# que no funciona en Expo Go). Se descarga desde la pestaña Actions, en "Artifacts", como okruchy.apk.
+# que no funciona en Expo Go). En cada push a main publica un release con el APK, que se baja desde
+# la página del repo, en "Releases", como okruchy.apk. Lanzado a mano no publica nada: el APK queda
+# en la ejecución, en "Artifacts".
 on:
   workflow_dispatch:
   push:
@@ -11,12 +13,18 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Toda la historia: la versión del APK es la cantidad de commits.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -37,6 +45,14 @@ jobs:
           npm run typecheck
           npm test
 
+      # Android solo instala un APK encima de otro si el número de versión no baja.
+      - name: Poner el número de versión
+        run: |
+          count="$(git rev-list --count HEAD)"
+          echo "VERSION=1.$count" >> "$GITHUB_ENV"
+          jq --arg v "1.$count" --argjson c "$count" '.expo.version = $v | .expo.android.versionCode = $c' app.json > app.tmp
+          mv app.tmp app.json
+
       - name: Generar el proyecto nativo
         run: npx expo prebuild --platform android --no-install
 
@@ -54,3 +70,12 @@ jobs:
           path: okruchy.apk
           archive: false
           retention-days: 30
+
+      - name: Publicar el release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          anterior="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          git log --format='- %s' "${anterior:+$anterior..}HEAD" > notas.txt
+          gh release create "v$VERSION" okruchy.apk --target "$GITHUB_SHA" --title "Okruchy $VERSION" --notes-file notas.txt

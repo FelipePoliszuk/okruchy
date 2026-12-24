@@ -32,9 +32,15 @@ Todo se guarda en el teléfono. No hay cuentas ni servidor. Lo único que sale d
 
 ## Instalarla en Android
 
-Cada vez que se sube un cambio a `main`, GitHub arma un APK instalable (workflow "APK de Android"). Para bajarlo: en GitHub, pestaña **Actions**, la última ejecución de "APK de Android", y abajo de todo, en **Artifacts**, `okruchy.apk`. Se puede bajar directo desde el teléfono, o desde la computadora y pasarlo. Abrilo y aceptá instalar apps de origen desconocido. También se puede lanzar a mano desde Actions con "Run workflow".
+Desde el teléfono, bajá `okruchy.apk` de la [última versión](https://github.com/FelipePoliszuk/okruchy/releases/latest) y abrilo. Android te va a pedir permiso para instalar apps desde el navegador. No hace falta tener cuenta de GitHub.
+
+Para actualizarla, bajá el APK nuevo de la misma página: se instala encima y mantiene tu progreso. La app no avisa cuando hay una versión nueva.
 
 El APK está firmado con la clave de depuración: sirve para usarlo y probarlo, no para subirlo a Google Play.
+
+### Cómo se publica una versión
+
+Cada vez que se sube un cambio a `main`, el workflow "APK de Android" corre los tests, arma el APK y publica un release. El número de versión es 1 y la cantidad de commits, así cada APK tiene un número más alto que el anterior. También se puede lanzar a mano desde Actions con "Run workflow": en ese caso no publica nada y el APK queda en la ejecución, en **Artifacts**.
 
 ## Probarla con Expo Go
 
@@ -87,7 +93,7 @@ npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 - `src/lib/storage.ts` y `src/lib/store.ts`: guardado local y estado de la app.
 - `src/screens/`: bienvenida, inicio, pregunta, progreso, palabras, ajustes y la pantalla de palabra nueva que se abre desde otra app.
 - `modules/text-intent/`: módulo nativo de Android que recibe el texto seleccionado o compartido.
-- `.github/workflows/android.yml`: armado del APK.
+- `.github/workflows/android.yml`: armado del APK y publicación de los releases.
 
 ## Próximos pasos
 
