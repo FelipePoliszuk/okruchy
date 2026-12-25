@@ -4,12 +4,21 @@ Una app para aprender vocabulario sin sentarse a estudiar. Durante el día te ll
 
 *Okruchy* quiere decir "migas" en polaco, como en *okruchy wiedzy*, "migas de conocimiento": de a poco, una palabra por vez. Se pronuncia "o-KRU-ji".
 
+<p>
+  <img src="docs/inicio.png" width="200" alt="Inicio: palabras aprendidas, vistas y para repasar, y la hora de la próxima notificación">
+  <img src="docs/palabra-nueva.png" width="200" alt="Palabra nueva: kawa, café, con la frase de ejemplo Rano piję kawę">
+  <img src="docs/pregunta.png" width="200" alt="Pregunta con cuatro opciones, contestada bien, con su frase de ejemplo">
+  <img src="docs/progreso.png" width="200" alt="Tu progreso: resumen de los últimos 7 días y la lista de palabras aprendidas">
+</p>
+
 ## Cómo funciona
 
 - **Tu idioma y el que aprendés.** La primera vez que se abre, la app pregunta cuál es tu idioma y cuál querés aprender. La app, los significados y las notificaciones se muestran en tu idioma. Los dos se cambian después en Ajustes.
 - **Notificaciones al azar.** El horario del día (por defecto de 9 a 21) se divide en tantos tramos como notificaciones quieras (por defecto 6) y en cada tramo se elige un momento al azar. Se dejan programados los próximos 3 días y se reprograman cada vez que contestás o cambiás un ajuste.
 - **Repaso espaciado.** Cada palabra está en una caja del 0 al 6, que es la cantidad de aciertos seguidos. Si acertás, sube una caja y vuelve más tarde: 4 horas, 1 día, 3 días, 1 semana, 16 días, 35 días. Si fallás, vuelve a la caja 0 y te la pregunta de nuevo en media hora; si estabas practicando, vuelve también a las pocas preguntas. Un acierto antes de que la palabra toque y a menos de una hora del anterior no la sube: repetirla varias veces en un rato no es haberla aprendido. Entre las que tocan, primero van las que menos sabés.
 - **Palabras nuevas de a poco.** Una palabra cuenta como aprendida con 5 aciertos seguidos; si contestás con opciones o en modo mixto, el último tiene que ser escribiendo, para no aprenderla adivinando. Mientras tanto está "en aprendizaje", y hay un tope de palabras en aprendizaje a la vez (por defecto 5): una nueva entra solo cuando alguna se aprende y deja lugar. Así, si un día no usás la app, no se acumulan nuevas. Además hay un máximo de nuevas por día (por defecto 3), que se puede poner en 0 para solo repasar.
+- **Primero se presenta, después se pregunta.** La primera vez, la palabra llega con su significado, su pronunciación y una frase de ejemplo, también en la notificación. Recién después empieza a preguntarla. Con "Ya la sé" pasa directo a aprendida, sin ocupar lugar entre las que estás aprendiendo ni contar como nueva del día, y vuelve a los 3 días para confirmarlo.
+- **Frases de ejemplo.** Cada palabra de la app tiene una frase corta con su traducción, que aparece al presentarla y después de contestar. Tocarla la lee en voz alta. En polaco ayuda a ver cómo cambia la palabra dentro de la frase: *kawa* pasa a *kawę* en *Rano piję kawę*.
 - **Las dos direcciones.** Al principio te pregunta qué significa la palabra. Desde la caja 2 también te puede preguntar cómo se dice algo de tu idioma en el que aprendés.
 - **Opciones o escribir.** En Ajustes se elige cómo contestar: siempre con cuatro opciones, siempre escribiendo, o mixto (las palabras nuevas con opciones y las que ya conocés un poco, escribiendo). Al escribir se perdonan los acentos y las letras especiales (por ejemplo, "dziekuje" por "dziękuję"), un error de tipeo en palabras de 4 a 7 letras y dos en las más largas. También vale cualquier sinónimo: si la respuesta es "tomar / beber", sirve cualquiera de las dos, y si dos palabras significan lo mismo, se acepta cualquiera.
 - **Audio.** Después de contestar, la palabra se lee en voz alta con una voz del teléfono en ese idioma. En la pantalla Palabras, tocar una palabra también la lee. Si el teléfono no tiene bajada la voz del idioma, Android la leería con la voz por defecto y la pronunciación saldría mal; en ese caso la app lo avisa y lleva a los ajustes de texto a voz para instalarla.
@@ -28,13 +37,13 @@ Una app para aprender vocabulario sin sentarse a estudiar. Durante el día te ll
 
 Para hispanohablantes que aprenden polaco, los saludos, las preguntas y los números traen una pronunciación aproximada. Cada idioma tiene su propio progreso y sus propias palabras.
 
-Todo se guarda en el teléfono. No hay cuentas ni servidor. Lo único que sale del teléfono es el texto que se manda a traducir (al servicio gratuito MyMemory).
+Todo se guarda en el teléfono. No hay cuentas ni servidor. La app usa internet para dos cosas: mandar a traducir el texto de las palabras que agregás (al servicio gratuito MyMemory) y preguntarle a GitHub cuál es la última versión, sin mandar ningún dato tuyo.
 
 ## Instalarla en Android
 
 Desde el teléfono, bajá `okruchy.apk` de la [última versión](https://github.com/FelipePoliszuk/okruchy/releases/latest) y abrilo. Android te va a pedir permiso para instalar apps desde el navegador. No hace falta tener cuenta de GitHub.
 
-Para actualizarla, bajá el APK nuevo de la misma página: se instala encima y mantiene tu progreso. La app no avisa cuando hay una versión nueva.
+Para actualizarla, bajá el APK nuevo de la misma página: se instala encima y mantiene tu progreso. Cuando hay una versión nueva, el inicio lo avisa con un botón para descargarla.
 
 El APK está firmado con la clave de depuración: sirve para usarlo y probarlo, no para subirlo a Google Play.
 
@@ -74,7 +83,7 @@ Sirve para revisar las pantallas. En el navegador no hay notificaciones.
 ## Comandos
 
 ```bash
-npm test                       # tests de repaso, corrección, horarios y texto recibido
+npm test                       # tests de repaso, corrección, horarios, frases y texto recibido
 npm run typecheck              # chequeo de tipos
 npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 ```
@@ -82,7 +91,7 @@ npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 ## Estructura
 
 - `App.tsx`: navegación entre pantallas y conexión con las notificaciones y con el texto que llega de otras apps.
-- `src/data/`: el vocabulario. `concepts.ts` tiene cada palabra en los tres idiomas; `words.ts` arma la lista para cada par de idiomas y define las categorías con su nivel.
+- `src/data/`: el vocabulario. `concepts.ts` tiene cada palabra en los tres idiomas y `examples.ts` su frase de ejemplo; `words.ts` arma la lista para cada par de idiomas y define las categorías con su nivel.
 - `src/i18n.ts`: los textos de la app en castellano, inglés y polaco.
 - `src/lib/srs.ts`: repaso espaciado, orden de las preguntas y opciones.
 - `src/lib/stats.ts`: registro de respuestas, palabras difíciles y resumen semanal.
@@ -90,8 +99,9 @@ npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 - `src/lib/schedule.ts`: cálculo de los horarios al azar.
 - `src/lib/notifications.ts`: permisos, programación y toques en las notificaciones.
 - `src/lib/translate.ts`: traducción automática.
+- `src/lib/update.ts`: aviso de versión nueva.
 - `src/lib/storage.ts` y `src/lib/store.ts`: guardado local y estado de la app.
-- `src/screens/`: bienvenida, inicio, pregunta, progreso, palabras, ajustes y la pantalla de palabra nueva que se abre desde otra app.
+- `src/screens/`: bienvenida, inicio, palabra nueva, pregunta, progreso, palabras, ajustes y la que se abre al mandar una palabra desde otra app.
 - `modules/text-intent/`: módulo nativo de Android que recibe el texto seleccionado o compartido.
 - `.github/workflows/android.yml`: armado del APK y publicación de los releases.
 
@@ -99,4 +109,4 @@ npx expo prebuild -p android   # genera la carpeta android/ para compilar a mano
 
 1. **Mandar una palabra desde el iPhone**, con el menú Compartir. Necesita una extensión de Compartir y una cuenta de desarrollador de Apple para instalarla.
 2. **Grabaciones de hablantes nativos** en vez de la voz del teléfono, por ejemplo las de Lingua Libre, que tiene muchas palabras en polaco con licencia libre.
-3. **Más idiomas.** Agregar uno es sumar una columna en `src/data/concepts.ts`, sus textos en `src/i18n.ts` y una entrada en `LANGUAGES`.
+3. **Más idiomas.** Agregar uno es sumar una columna en `src/data/concepts.ts` y en `src/data/examples.ts`, sus textos en `src/i18n.ts` y una entrada en `LANGUAGES`.
