@@ -10,6 +10,8 @@ import type { Category, Lang } from './types';
  * - "saltear" lista los idiomas en los que la fila no es una palabra para aprender, solo un significado.
  *   Sirve cuando una palabra de un idioma cubre dos de otro: "proszę" es "por favor" y "de nada".
  *
+ * La frase de ejemplo de cada fila está en `examples.ts`, con la celda en castellano como clave.
+ *
  * Los ids salen del texto en el idioma que se aprende, así que cambiar una celda reinicia
  * el progreso de esa palabra en ese idioma.
  */

@@ -25,6 +25,8 @@ export interface Settings extends ScheduleSettings {
   answerMode: AnswerMode;
   /** Resumen de la semana por notificación, los domingos. */
   weeklySummary: boolean;
+  /** Última versión nueva que se eligió no instalar: no se vuelve a avisar de esa. */
+  dismissedVersion: string | null;
 }
 
 export interface AppData {
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   categories: BASIC_CATEGORIES,
   answerMode: 'mixto',
   weeklySummary: true,
+  dismissedVersion: null,
 };
 
 const KEY = 'okruchy:v1';

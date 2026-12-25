@@ -1,4 +1,5 @@
 import { CONCEPTS } from './concepts';
+import { EXAMPLES } from './examples';
 
 export type { Category, CustomWord, Lang, Word } from './types';
 import type { Category, Lang, Word } from './types';
@@ -51,6 +52,7 @@ export function builtinWords(target: Lang, native: Lang): Word[] {
       const [, , , pron, skip] = row;
       if (skip?.includes(target)) continue;
       const term = row[COLUMN[target]];
+      const example = EXAMPLES[row[0]];
       words.push({
         id: `${ID_PREFIX[target]}${c.id}:${term}`,
         lang: target,
@@ -59,6 +61,7 @@ export function builtinWords(target: Lang, native: Lang): Word[] {
         category: c.id,
         // La pronunciación escrita sirve solo para hispanohablantes que aprenden polaco.
         pron: target === 'pl' && native === 'es' ? pron : undefined,
+        example: example && { text: example[COLUMN[target]], meaning: example[COLUMN[native]] },
       });
     }
   }

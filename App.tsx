@@ -12,14 +12,24 @@ import {
   takePendingItem,
   type PermissionState,
 } from './src/lib/notifications';
-import { nextItem, pickDirection, REVERSE_BOX, shuffle, type QuizItem } from './src/lib/srs';
+import {
+  introduced,
+  nextItem,
+  pickDirection,
+  REVERSE_BOX,
+  shuffle,
+  type ProgressMap,
+  type QuizItem,
+} from './src/lib/srs';
 import { summarize } from './src/lib/stats';
 import type { AppData } from './src/lib/storage';
 import { useStore } from './src/lib/store';
+import { useNewVersion } from './src/lib/update';
 import { useIncomingText } from './modules/text-intent';
 import { I18nContext, STRINGS, type Strings } from './src/i18n';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { IntroScreen } from './src/screens/IntroScreen';
 import { LearnedScreen, type LearnedFilter } from './src/screens/LearnedScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
@@ -33,6 +43,7 @@ type Screen =
   | { name: 'progress'; filter: LearnedFilter }
   | { name: 'settings' }
   | { name: 'capture'; text: string; key: number }
+  /** Una pregunta. Si la palabra nunca se vio, primero se presenta con su significado. */
   | {
       name: 'quiz';
       item: QuizItem;
@@ -91,10 +102,11 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
   const [permission, setPermission] = useState<PermissionState>('undetermined');
   const [nextAt, setNextAt] = useState<number | null>(null);
   const [foregroundTick, setForegroundTick] = useState(0);
+  const latestVersion = useNewVersion(foregroundTick);
   /** Palabras ya preguntadas en esta tanda, para no repetir la misma enseguida. */
   const recent = useRef<string[]>([]);
   const quizKey = useRef(0);
-  /** Palabras erradas en esta tanda y cuántas preguntas faltan para que vuelvan. */
+  /** Palabras erradas o recién presentadas en esta tanda y cuántas preguntas faltan para que vuelvan. */
   const retry = useRef<{ id: string; wait: number }[]>([]);
   const askedPermission = useRef(false);
 
@@ -126,19 +138,20 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
 
   const practiceHard = useCallback((ids: string[]) => openSession(shuffle(ids), 0), [openSession]);
 
-  const practice = useCallback(() => {
-    if (!data) return;
-    // Una palabra que se acaba de errar vuelve a las pocas preguntas, en la misma tanda.
+  /** La siguiente pregunta. `progress` permite pasar el progreso recién cambiado, antes de que se redibuje. */
+  const practice = useCallback((progress: ProgressMap | undefined = data?.progress) => {
+    if (!data || !progress) return;
+    // Una palabra que se acaba de errar o de presentar vuelve a las pocas preguntas, en la misma tanda.
     retry.current = retry.current.map((r) => ({ ...r, wait: r.wait - 1 }));
     const ready = retry.current.find((r) => r.wait <= 0);
     if (ready) {
       retry.current = retry.current.filter((r) => r !== ready);
-      openQuiz({ wordId: ready.id, direction: pickDirection(data.progress[ready.id], Math.random) }, false);
+      openQuiz({ wordId: ready.id, direction: pickDirection(progress[ready.id], Math.random) }, false);
       return;
     }
     const item = nextItem(
       activeWords,
-      data.progress,
+      progress,
       Date.now(),
       data.settings.newPerDay,
       recent.current,
@@ -146,7 +159,8 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
       data.settings.maxLearning,
     );
     if (item) openQuiz(item, false);
-  }, [data, activeWords, openQuiz]);
+    else goHome();
+  }, [data, activeWords, openQuiz, goHome]);
 
   const enableNotifications = useCallback(async () => {
     try {
@@ -254,7 +268,9 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
       settings={data.settings}
       permission={permission}
       nextAt={nextAt}
-      onPractice={practice}
+      newVersion={latestVersion !== data.settings.dismissedVersion ? latestVersion : null}
+      onDismissVersion={() => store.updateSettings({ dismissedVersion: latestVersion })}
+      onPractice={() => practice()}
       onWords={() => setScreen({ name: 'words' })}
       onProgress={(filter) => setScreen({ name: 'progress', filter })}
       onPracticeHard={practiceHard}
@@ -269,6 +285,21 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
       const word = allWords.find((w) => w.id === screen.item.wordId);
       // Si la palabra de la notificación ya no existe (por ejemplo, se quitó), se vuelve al inicio.
       if (!word) return home;
+      if (!data.progress[word.id]) {
+        return (
+          <IntroScreen
+            key={screen.key}
+            word={word}
+            onDone={(known) => {
+              store.introduce(word.id, known);
+              if (!known) retry.current.push({ id: word.id, wait: 3 });
+              if (screen.fromNotification) goHome();
+              else practice({ ...data.progress, [word.id]: introduced(Date.now(), known) });
+            }}
+            onClose={goHome}
+          />
+        );
+      }
       return (
         <QuizScreen
           key={screen.key}
@@ -355,7 +386,7 @@ function Screens({ store }: { store: ReturnType<typeof useStore> }) {
               data.settings.maxLearning,
             );
             const word = words.find((w) => w.id === item?.wordId) ?? activeWords[0] ?? words[0];
-            sendTest(word, STRINGS[data.settings.native]).catch(() => {});
+            sendTest(word, !data.progress[word.id], STRINGS[data.settings.native]).catch(() => {});
           }}
           onEnableNotifications={enableNotifications}
           onReset={store.resetProgress}

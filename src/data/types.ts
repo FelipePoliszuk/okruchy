@@ -30,6 +30,8 @@ export interface Word {
   category: Category;
   /** Pronunciación aproximada para hispanohablantes. La sílaba fuerte va en mayúsculas. */
   pron?: string;
+  /** Frase corta que usa la palabra, con su traducción. Las palabras propias no tienen. */
+  example?: { text: string; meaning: string };
 }
 
 /** Una palabra agregada a mano. Guarda en qué idioma está escrito el significado. */

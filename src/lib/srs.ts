@@ -26,6 +26,10 @@ export const REVERSE_BOX = 2;
 /** Un acierto más lento que esto cuenta como acierto lento: la palabra todavía cuesta. */
 export const SLOW_MS = 8000;
 export const RETRY_AFTER_ERROR = 30 * MIN;
+/** Después de presentar una palabra nueva, cuánto falta para que toque la primera pregunta. */
+export const INTRO_DELAY = 10 * MIN;
+/** Una palabra que se marcó como sabida vuelve a los pocos días, para confirmarlo. */
+export const KNOWN_CHECK = 3 * DAY;
 
 export interface Progress {
   box: number;
@@ -38,6 +42,8 @@ export interface Progress {
   lapses?: number;
   /** Aciertos lentos: se sabía, pero costó. */
   slow?: number;
+  /** Al presentarla se marcó como ya sabida, y todavía no se preguntó. */
+  known?: boolean;
 }
 
 export type ProgressMap = Record<string, Progress>;
@@ -52,6 +58,17 @@ export type Direction = 'term-es' | 'es-term';
 export interface QuizItem {
   wordId: string;
   direction: Direction;
+}
+
+/**
+ * El progreso de una palabra que se acaba de presentar: ya se vio, pero no se preguntó nunca.
+ * Si ya se sabía, pasa directo a aprendida y no ocupa lugar entre las que se están aprendiendo.
+ */
+export function introduced(now: number, known = false): Progress {
+  const base = { firstSeen: now, lastSeen: now, seen: 0, correct: 0 };
+  return known
+    ? { ...base, box: LEARNED_BOX, dueAt: now + KNOWN_CHECK, known: true }
+    : { ...base, box: 0, dueAt: now + INTRO_DELAY };
 }
 
 export interface ReviewOptions {
@@ -81,7 +98,8 @@ export function review(
     box = 0;
     dueAt = now + RETRY_AFTER_ERROR;
   } else {
-    const tooSoon = prev !== undefined && base.dueAt > now && now - base.lastSeen < MIN_GAP_MS;
+    // La primera respuesta cuenta aunque la palabra se acabe de presentar.
+    const tooSoon = base.seen > 0 && base.dueAt > now && now - base.lastSeen < MIN_GAP_MS;
     if (!tooSoon) {
       box = Math.min(base.box + 1, MAX_BOX);
       if (opts.requireTyped && !opts.typed) box = Math.min(box, Math.max(base.box, LEARNED_BOX - 1));
@@ -124,9 +142,12 @@ export function dayKey(time: number): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-/** Cuántas de estas palabras se vieron por primera vez ese día. */
+/** Cuántas de estas palabras se vieron por primera vez ese día, sin las que ya se sabían. */
 export function newSeenOn(progress: ProgressMap, day: string, words: Word[]): number {
-  return words.filter((w) => progress[w.id] && dayKey(progress[w.id].firstSeen) === day).length;
+  return words.filter((w) => {
+    const p = progress[w.id];
+    return p && !p.known && dayKey(p.firstSeen) === day;
+  }).length;
 }
 
 /** Cuántas de estas palabras se están aprendiendo: ya se vieron pero todavía no se aprendieron. */

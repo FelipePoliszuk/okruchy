@@ -7,6 +7,7 @@ import { LEARNED_BOX, type ProgressMap } from '../lib/srs';
 import { hardWords } from '../lib/stats';
 import type { Settings } from '../lib/storage';
 import { Button, Card } from '../ui/components';
+import { UpdateNotice } from '../ui/UpdateNotice';
 import { VoiceNotice } from '../ui/VoiceNotice';
 import { HARD_SESSION, type LearnedFilter } from './LearnedScreen';
 import { colors, space } from '../ui/theme';
@@ -18,6 +19,8 @@ export function HomeScreen({
   settings,
   permission,
   nextAt,
+  newVersion,
+  onDismissVersion,
   onPractice,
   onWords,
   onProgress,
@@ -31,6 +34,9 @@ export function HomeScreen({
   settings: Settings;
   permission: PermissionState;
   nextAt: number | null;
+  /** Versión más nueva que la instalada, si hay y no se descartó. */
+  newVersion: string | null;
+  onDismissVersion: () => void;
   onPractice: () => void;
   onWords: () => void;
   onProgress: (filter: LearnedFilter) => void;
@@ -92,6 +98,8 @@ export function HomeScreen({
           />
         ) : null}
       </Card>
+
+      {newVersion ? <UpdateNotice version={newVersion} onDismiss={onDismissVersion} /> : null}
 
       <VoiceNotice lang={settings.lang} />
 

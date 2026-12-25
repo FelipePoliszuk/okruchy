@@ -73,6 +73,21 @@ export interface Strings {
     finish: string;
   };
 
+  /** La tarjeta que presenta una palabra nueva antes de preguntarla, y su notificación. */
+  intro: {
+    title: string;
+    gotIt: string;
+    known: string;
+    hint: string;
+  };
+
+  update: {
+    title: (version: string) => string;
+    text: string;
+    download: string;
+    later: string;
+  };
+
   words: {
     title: string;
     tapToListen: string;
@@ -245,6 +260,18 @@ const es: Strings = {
     session: (i, n) => `Difíciles · ${i} de ${n}`,
     finish: 'Terminar',
   },
+  intro: {
+    title: 'Palabra nueva',
+    gotIt: 'Entendido',
+    known: 'Ya la sé',
+    hint: 'Dentro de un rato te la pregunto. Si ya la sabés, pasa directo a aprendidas y vuelve en unos días para confirmarlo.',
+  },
+  update: {
+    title: (v) => `Hay una versión nueva: ${v}`,
+    text: 'Se baja con el navegador. Cuando termine, abrila y se instala encima, sin perder tu progreso.',
+    download: 'Descargar',
+    later: 'Ahora no',
+  },
   words: {
     title: 'Palabras',
     tapToListen: 'Tocá una palabra para escucharla.',
@@ -265,7 +292,7 @@ const es: Strings = {
     filters: { aprendidas: 'Aprendidas', aprendiendo: 'Aprendiendo', repasar: 'Repasar', dificiles: 'Difíciles' },
     count: (n) => (n === 1 ? '1 palabra.' : `${n} palabras.`),
     hints: {
-      aprendidas: 'Las que acertaste 5 veces seguidas. Igual vuelven de vez en cuando, cada vez más espaciadas.',
+      aprendidas: 'Las que acertaste 5 veces seguidas o ya sabías. Igual vuelven de vez en cuando, cada vez más espaciadas.',
       aprendiendo: 'Las que ya viste pero todavía no acertaste 5 veces seguidas.',
       repasar: 'Las que ya toca repasar.',
       dificiles:
@@ -443,6 +470,18 @@ const en: Strings = {
     session: (i, n) => `Hard words · ${i} of ${n}`,
     finish: 'Finish',
   },
+  intro: {
+    title: 'New word',
+    gotIt: 'Got it',
+    known: 'I already know it',
+    hint: "I'll ask you about it in a while. If you already know it, it goes straight to learned and comes back in a few days to make sure.",
+  },
+  update: {
+    title: (v) => `There is a new version: ${v}`,
+    text: 'It downloads in your browser. When it finishes, open it: it installs over this one and keeps your progress.',
+    download: 'Download',
+    later: 'Not now',
+  },
   words: {
     title: 'Words',
     tapToListen: 'Tap a word to hear it.',
@@ -463,7 +502,7 @@ const en: Strings = {
     filters: { aprendidas: 'Learned', aprendiendo: 'Learning', repasar: 'Review', dificiles: 'Hard' },
     count: (n) => (n === 1 ? '1 word.' : `${n} words.`),
     hints: {
-      aprendidas: 'Words you got right 5 times in a row. They still come back now and then, less and less often.',
+      aprendidas: 'Words you got right 5 times in a row or already knew. They still come back now and then, less and less often.',
       aprendiendo: "Words you have seen but haven't gotten right 5 times in a row yet.",
       repasar: 'Words that are due for review.',
       dificiles: 'The words you miss most or that have been hard lately. They leave this list once you get them right a few times in a row.',
@@ -656,6 +695,18 @@ const pl: Strings = {
     session: (i, n) => `Trudne · ${i} z ${n}`,
     finish: 'Zakończ',
   },
+  intro: {
+    title: 'Nowe słówko',
+    gotIt: 'Rozumiem',
+    known: 'Już je znam',
+    hint: 'Za jakiś czas o nie zapytam. Jeśli już je znasz, trafi od razu do nauczonych i wróci za kilka dni, żeby to sprawdzić.',
+  },
+  update: {
+    title: (v) => `Jest nowa wersja: ${v}`,
+    text: 'Pobierze się w przeglądarce. Potem otwórz plik: aplikacja się zaktualizuje, a twoje postępy zostaną.',
+    download: 'Pobierz',
+    later: 'Nie teraz',
+  },
   words: {
     title: 'Słówka',
     tapToListen: 'Dotknij słówka, żeby je usłyszeć.',
@@ -676,7 +727,7 @@ const pl: Strings = {
     filters: { aprendidas: 'Nauczone', aprendiendo: 'W trakcie', repasar: 'Powtórki', dificiles: 'Trudne' },
     count: (n) => `${n} ${plWords(n)}.`,
     hints: {
-      aprendidas: 'Słówka z 5 dobrymi odpowiedziami z rzędu. Wracają od czasu do czasu, coraz rzadziej.',
+      aprendidas: 'Słówka z 5 dobrymi odpowiedziami z rzędu albo znane już wcześniej. Wracają od czasu do czasu, coraz rzadziej.',
       aprendiendo: 'Słówka, które już się pojawiły, ale nie mają jeszcze 5 dobrych odpowiedzi z rzędu.',
       repasar: 'Słówka, które czas powtórzyć.',
       dificiles:

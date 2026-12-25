@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import type { Word } from '../data/words';
 import { useT } from '../i18n';
 import { acceptedAnswers, checkTyped, isCorrect, type Check } from '../lib/answer';
 import { speak } from '../lib/speech';
 import { answerOf, buildOptions, promptOf, type QuizItem } from '../lib/srs';
 import { Button } from '../ui/components';
+import { ExampleLine } from '../ui/ExampleLine';
+import { ListenButton } from '../ui/ListenButton';
 import { colors, radius, space } from '../ui/theme';
 
 type Result = { correct: boolean; chosen?: string; check?: Check };
@@ -42,6 +44,7 @@ export function QuizScreen({
   const [text, setText] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const done = result !== null;
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const isTermToEs = item.direction === 'term-es';
 
@@ -79,7 +82,13 @@ export function QuizScreen({
   }
 
   return (
-    <View style={styles.screen}>
+    <ScrollView
+      ref={scroll}
+      contentContainerStyle={styles.screen}
+      keyboardShouldPersistTaps="handled"
+      // En pantallas chicas la corrección y los botones quedan abajo: se baja hasta ahí.
+      onContentSizeChange={() => done && scroll.current?.scrollToEnd({ animated: true })}
+    >
       <View style={styles.top}>
         <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
           <Text style={styles.close}>{t.quiz.close}</Text>
@@ -160,6 +169,7 @@ export function QuizScreen({
             <ListenButton onPress={() => speak(word)} />
           </View>
           {!isTermToEs && word.pron ? <Text style={styles.pron}>{t.quiz.pronounced(word.pron)}</Text> : null}
+          <ExampleLine word={word} />
           <View style={styles.actions}>
             <Button label={t.done} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
             <Button
@@ -172,27 +182,12 @@ export function QuizScreen({
       ) : (
         <Button label={t.quiz.dontKnow} variant="ghost" onPress={giveUp} />
       )}
-    </View>
-  );
-}
-
-function ListenButton({ onPress }: { onPress: () => void }) {
-  const t = useT();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t.listen}
-      onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [styles.listen, pressed && { opacity: 0.6 }]}
-    >
-      <Text style={styles.listenText}>{t.listen}</Text>
-    </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: space.md, gap: space.lg },
+  screen: { flexGrow: 1, padding: space.md, gap: space.lg },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   close: { color: colors.accent, fontSize: 16, fontWeight: '600' },
   badge: {
@@ -209,15 +204,6 @@ const styles = StyleSheet.create({
   word: { fontSize: 44, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   pron: { fontSize: 15, color: colors.muted, textAlign: 'center' },
   listenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, flexWrap: 'wrap' },
-  listen: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  listenText: { fontSize: 13, fontWeight: '600', color: colors.accent },
   typed: { gap: space.sm },
   input: {
     backgroundColor: colors.card,

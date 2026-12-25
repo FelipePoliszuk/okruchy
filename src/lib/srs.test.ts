@@ -7,6 +7,11 @@ import {
   SLOW_MS,
   LEARNED_BOX,
   learningCount,
+  dayKey,
+  newSeenOn,
+  KNOWN_CHECK,
+  INTRO_DELAY,
+  introduced,
   buildOptions,
   buildQueue,
   nextItem,
@@ -118,6 +123,37 @@ describe('planItems', () => {
     const plan = planItems(words, progress, [NOW + HOUR, NOW + 3 * HOUR], 0, fixedRng);
     // A la primera hora todavía no venció y no hay nuevas permitidas, así que adelanta el repaso.
     expect(plan.map((p) => p.wordId)).toEqual(['a']);
+  });
+});
+
+describe('palabras nuevas presentadas', () => {
+  it('al presentarla queda en aprendizaje y toca al rato', () => {
+    const p = introduced(NOW);
+    expect(p).toMatchObject({ box: 0, seen: 0, correct: 0, firstSeen: NOW, dueAt: NOW + INTRO_DELAY });
+    expect(learningCount(words, { a: p })).toBe(1);
+    expect(newSeenOn({ a: p }, dayKey(NOW), words)).toBe(1);
+    // En la próxima notificación, es la primera de la fila.
+    expect(buildQueue(words, { a: p }, NOW + HOUR, 3)[0]).toBe('a');
+  });
+
+  it('la primera respuesta cuenta aunque se acabe de presentar', () => {
+    const p = review(introduced(NOW), true, 1000, NOW + 60 * 1000);
+    expect(p.box).toBe(1);
+    expect(p.seen).toBe(1);
+    // La segunda, enseguida, ya no.
+    expect(review(p, true, 1000, NOW + 2 * 60 * 1000).box).toBe(1);
+  });
+
+  it('la que ya se sabía no ocupa lugar ni cuenta como nueva del día', () => {
+    const p = introduced(NOW, true);
+    expect(p.box).toBe(LEARNED_BOX);
+    expect(p.dueAt).toBe(NOW + KNOWN_CHECK);
+    expect(learningCount(words, { a: p })).toBe(0);
+    expect(newSeenOn({ a: p }, dayKey(NOW), words)).toBe(0);
+    expect(nextItem(words, { a: p }, NOW, 1, ['a'], fixedRng, 1)?.wordId).toBe('b');
+    // Si al preguntarla se erra, pasa a las que se están aprendiendo.
+    const wrong = review(p, false, 1000, p.dueAt);
+    expect(learningCount(words, { a: wrong })).toBe(1);
   });
 });
 

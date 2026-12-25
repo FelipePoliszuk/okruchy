@@ -74,7 +74,16 @@ export async function enableOrOpenSettings(): Promise<PermissionState> {
   return state;
 }
 
-function contentFor(word: Word, direction: Direction, t: Strings): Notifications.NotificationContentInput {
+/** Una palabra que nunca se vio llega con su significado, para conocerla; las demás, como pregunta. */
+function contentFor(
+  word: Word,
+  direction: Direction,
+  isNew: boolean,
+  t: Strings,
+): Notifications.NotificationContentInput {
+  if (isNew) {
+    return { title: t.intro.title, body: `${word.term} = ${word.meaning}`, data: { wordId: word.id, direction } };
+  }
   return {
     title: direction === 'term-es' ? t.quiz.whatDoesItMean : t.quiz.howDoYouSay(word.lang),
     body: promptOf(word, direction),
@@ -125,7 +134,7 @@ export async function reschedule(
   const requests: { at: number; content: Notifications.NotificationContentInput }[] = [];
   for (const item of plan) {
     const word = byId.get(item.wordId);
-    if (word) requests.push({ at: item.at, content: contentFor(word, item.direction, t) });
+    if (word) requests.push({ at: item.at, content: contentFor(word, item.direction, !progress[word.id], t) });
   }
   if (settings.weeklySummary && summaryFor) {
     const at = nextSundayAt(Date.now(), summaryHour(settings));
@@ -152,11 +161,11 @@ export async function reschedule(
 }
 
 /** Manda una notificación de prueba en pocos segundos. */
-export async function sendTest(word: Word, t: Strings, seconds = 5): Promise<void> {
+export async function sendTest(word: Word, isNew: boolean, t: Strings, seconds = 5): Promise<void> {
   if (!notificationsSupported) return;
   await ensureChannel(t.notifications.channel);
   await Notifications.scheduleNotificationAsync({
-    content: contentFor(word, 'term-es', t),
+    content: contentFor(word, 'term-es', isNew, t),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: Date.now() + seconds * 1000,

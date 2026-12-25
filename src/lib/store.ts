@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { builtinWordsFor, type Lang, type Word } from '../data/words';
 import { deviceLang } from '../i18n';
 import { loadData, saveData, type AppData, type Settings } from './storage';
-import { review } from './srs';
+import { introduced, review } from './srs';
 import { appendLog } from './stats';
 
 /** Con respuestas escritas se da más tiempo antes de considerar que la palabra todavía cuesta. */
@@ -92,6 +92,15 @@ export function useStore() {
     });
   }, []);
 
+  /** Anota que se presentó una palabra nueva y, si es el caso, que ya se sabía. */
+  const introduce = useCallback((wordId: string, known: boolean) => {
+    setData((d) =>
+      !d || d.progress[wordId]
+        ? d
+        : { ...d, progress: { ...d.progress, [wordId]: introduced(Date.now(), known) } },
+    );
+  }, []);
+
   /** Agrega una palabra propia. Sin idioma, va al que se está aprendiendo. */
   const addWord = useCallback((term: string, meaning: string, wordLang?: Lang) => {
     setData((d) => {
@@ -123,7 +132,7 @@ export function useStore() {
     setData((d) => (d ? { ...d, progress: {}, log: [] } : d));
   }, []);
 
-  return { data, allWords, words, activeWords, answer, addWord, removeWord, updateSettings, resetProgress };
+  return { data, allWords, words, activeWords, answer, introduce, addWord, removeWord, updateSettings, resetProgress };
 }
 
 export type Store = ReturnType<typeof useStore>;
